@@ -19,11 +19,8 @@ data class ImportResult(
             .filter { (_, count) -> count > 0 }
 }
 
-/** Dateizugriffe beim Import, getrennt von der Ablauflogik, damit diese ohne Android testbar ist. */
-interface ImportFiles<U> {
-    data class Source(val name: String?, val mimeType: String?)
-
-    fun describe(source: U): Source
+/** Dateizugriffe beim Kopieren, getrennt von der Ablauflogik, damit diese ohne Android testbar ist. */
+interface CopyFiles<U> {
     fun openSource(source: U): InputStream
 
     /** Namen aller Einträge direkt im Zielordner. */
@@ -33,6 +30,12 @@ interface ImportFiles<U> {
     fun createTarget(name: String): U
     fun openTarget(target: U): OutputStream
     fun deleteTarget(target: U)
+}
+
+interface ImportFiles<U> : CopyFiles<U> {
+    data class Source(val name: String?, val mimeType: String?)
+
+    fun describe(source: U): Source
     fun onError(source: U, error: Exception)
 }
 
@@ -62,9 +65,10 @@ object BookCopier {
         return result
     }
 
-    private fun <U> copy(source: U, name: String, files: ImportFiles<U>) {
+    /** Kopiert eine einzelne Datei und liefert die neue. Bei einem Fehler bleibt keine halbe Kopie zurück. */
+    fun <U> copy(source: U, name: String, files: CopyFiles<U>): U {
         // Erst die Quelle öffnen: Ist sie nicht lesbar, entsteht gar keine Zieldatei.
-        files.openSource(source).use { input ->
+        return files.openSource(source).use { input ->
             val target = files.createTarget(name)
             try {
                 val copied = files.openTarget(target).use { input.copyTo(it) }
@@ -77,6 +81,7 @@ object BookCopier {
                 }
                 throw e
             }
+            target
         }
     }
 }

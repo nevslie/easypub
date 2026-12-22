@@ -67,6 +67,10 @@ data class BookEntity(
     val furthestProgression: Double? = null,
     val lastOpenedAt: Long? = null,
     val addedAt: Long,
+    /** Zeitpunkt des Löschens. Ist er gesetzt, liegt die Datei im Papierkorb der Library. */
+    val trashedAt: Long? = null,
+    /** Früherer [relativePath], zum Wiederherstellen aus dem Papierkorb. */
+    val trashedFrom: String? = null,
 )
 
 data class LibraryWithCount(

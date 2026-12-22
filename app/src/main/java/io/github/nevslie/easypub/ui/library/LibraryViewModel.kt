@@ -13,6 +13,7 @@ import io.github.nevslie.easypub.R
 import io.github.nevslie.easypub.data.db.BookEntity
 import io.github.nevslie.easypub.data.db.LibraryEntity
 import io.github.nevslie.easypub.data.library.BookImporter
+import io.github.nevslie.easypub.data.library.BookTrash
 import io.github.nevslie.easypub.data.library.ImportResult
 import io.github.nevslie.easypub.data.library.LibraryRepository.WriteAccessResult
 import io.github.nevslie.easypub.domain.BookSearch
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class LibraryUiState(
@@ -38,7 +40,8 @@ data class LibraryUiState(
     val totalBookCount: Int = 0,
     /** Bücher passend zur aktuellen Suche. */
     val books: List<BookEntity> = emptyList(),
-    val openingBookId: Long? = null,
+    /** Bücher, die gerade geöffnet oder gelöscht werden. */
+    val busyBookIds: Set<Long> = emptySet(),
 )
 
 sealed interface LibraryEvent {
@@ -46,14 +49,17 @@ sealed interface LibraryEvent {
     data class ShowMessage(val message: Int) : LibraryEvent
     data class ShowImportResult(val result: ImportResult) : LibraryEvent
 
-    /** Vor dem Import muss der Ordner erneut ausgewählt werden, weil das Schreibrecht fehlt. */
+    /** Ein Buch liegt jetzt im Papierkorb, das lässt sich rückgängig machen. */
+    data class BookTrashed(val bookId: Long, val title: String) : LibraryEvent
+
+    /** Vor dem Import oder Löschen muss der Ordner erneut ausgewählt werden, weil das Schreibrecht fehlt. */
     data object AskForWriteAccess : LibraryEvent
     data object ChooseImportFiles : LibraryEvent
 }
 
 class LibraryViewModel(
     private val container: AppContainer,
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
     private val libraryId: Long = checkNotNull(savedStateHandle[ARG_LIBRARY_ID])
@@ -62,10 +68,14 @@ class LibraryViewModel(
 
     private val importer = container.bookImporter
 
+    private val trash = container.bookTrash
+
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
 
     private val openingBookId = MutableStateFlow<Long?>(null)
+
+    private val trashingBookIds = MutableStateFlow<Set<Long>>(emptySet())
 
     private val _events = Channel<LibraryEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
@@ -78,8 +88,8 @@ class LibraryViewModel(
             (libraryId in scanning) to (libraryId in importing)
         },
         _query,
-        openingBookId,
-    ) { library, books, (isScanning, isImporting), query, opening ->
+        combine(openingBookId, trashingBookIds) { opening, trashing -> trashing + listOfNotNull(opening) },
+    ) { library, books, (isScanning, isImporting), query, busyBookIds ->
         LibraryUiState(
             isLoading = false,
             library = library,
@@ -88,9 +98,13 @@ class LibraryViewModel(
             isImporting = isImporting,
             totalBookCount = books.size,
             books = BookSearch.filter(books, query) { listOf(it.title, it.author) },
-            openingBookId = opening,
+            busyBookIds = busyBookIds,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
+
+    val trashCount: StateFlow<Int> = trash.observe(libraryId)
+        .map { it.size }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     /** Titel ausgewählter Bücher, die es hier schon gibt. Leer, solange nichts zu fragen ist. */
     val duplicateTitles: StateFlow<List<String>> = importer.pendingImports
@@ -122,12 +136,13 @@ class LibraryViewModel(
 
     fun startImport() {
         val library = uiState.value.library ?: return
+        savedStateHandle[KEY_TRASH_AFTER_ACCESS] = null
         _events.trySend(
             if (repository.canWrite(library)) LibraryEvent.ChooseImportFiles else LibraryEvent.AskForWriteAccess
         )
     }
 
-    /** Nach der erneuten Ordnerauswahl geht es direkt mit der Dateiauswahl weiter. */
+    /** Nach der erneuten Ordnerauswahl geht es direkt mit dem Löschen oder der Dateiauswahl weiter. */
     fun grantWriteAccess(treeUri: Uri) {
         viewModelScope.launch {
             val result = try {
@@ -136,13 +151,44 @@ class LibraryViewModel(
                 _events.send(LibraryEvent.ShowMessage(R.string.message_folder_access_failed))
                 return@launch
             }
-            _events.send(
-                when (result) {
-                    WriteAccessResult.GRANTED -> LibraryEvent.ChooseImportFiles
-                    WriteAccessResult.READ_ONLY -> LibraryEvent.ShowMessage(R.string.message_folder_read_only)
-                    WriteAccessResult.OTHER_FOLDER -> LibraryEvent.ShowMessage(R.string.message_other_folder)
+            when (result) {
+                WriteAccessResult.GRANTED -> {
+                    val bookId = savedStateHandle.remove<Long>(KEY_TRASH_AFTER_ACCESS)
+                    if (bookId != null) trashBook(bookId) else _events.send(LibraryEvent.ChooseImportFiles)
                 }
-            )
+                WriteAccessResult.READ_ONLY -> _events.send(LibraryEvent.ShowMessage(R.string.message_folder_read_only))
+                WriteAccessResult.OTHER_FOLDER -> _events.send(LibraryEvent.ShowMessage(R.string.message_other_folder))
+            }
+        }
+    }
+
+    /** Verschiebt ein Buch in den Papierkorb der Library. */
+    fun trashBook(bookId: Long) {
+        if (bookId in trashingBookIds.value) return
+        trashingBookIds.update { it + bookId }
+        // appScope: Soll zu Ende laufen, auch wenn man die Library verlässt.
+        container.appScope.launch {
+            try {
+                val title = repository.getBook(bookId)?.title ?: return@launch
+                trash.moveToTrash(bookId)
+                    .onSuccess { _events.send(LibraryEvent.BookTrashed(bookId, title)) }
+                    .onFailure { error ->
+                        if (error is BookTrash.NoWriteAccessException) {
+                            savedStateHandle[KEY_TRASH_AFTER_ACCESS] = bookId
+                            _events.send(LibraryEvent.AskForWriteAccess)
+                        } else {
+                            _events.send(LibraryEvent.ShowMessage(R.string.message_book_trash_failed))
+                        }
+                    }
+            } finally {
+                trashingBookIds.update { it - bookId }
+            }
+        }
+    }
+
+    fun undoTrash(bookId: Long) {
+        container.appScope.launch {
+            trash.restore(bookId).onFailure { _events.send(LibraryEvent.ShowMessage(R.string.trash_restore_failed)) }
         }
     }
 
@@ -189,6 +235,9 @@ class LibraryViewModel(
 
     companion object {
         const val ARG_LIBRARY_ID = "libraryId"
+
+        /** Buch, das nach dem Erteilen des Schreibrechts gelöscht werden soll. Ohne Wert geht es um den Import. */
+        private const val KEY_TRASH_AFTER_ACCESS = "trashAfterAccess"
 
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer { LibraryViewModel(appContainer(), createSavedStateHandle()) }

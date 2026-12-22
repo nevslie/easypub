@@ -8,11 +8,19 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface BookDao {
 
-    @Query("SELECT * FROM books WHERE libraryId = :libraryId ORDER BY title COLLATE NOCASE")
+    // „Bücher einer Library“ meint immer die Bücher außerhalb des Papierkorbs.
+
+    @Query("SELECT * FROM books WHERE libraryId = :libraryId AND trashedAt IS NULL ORDER BY title COLLATE NOCASE")
     fun observeByLibrary(libraryId: Long): Flow<List<BookEntity>>
 
-    @Query("SELECT * FROM books WHERE libraryId = :libraryId")
+    @Query("SELECT * FROM books WHERE libraryId = :libraryId AND trashedAt IS NULL")
     suspend fun getByLibrary(libraryId: Long): List<BookEntity>
+
+    @Query("SELECT * FROM books WHERE libraryId = :libraryId AND trashedAt IS NOT NULL ORDER BY trashedAt DESC")
+    fun observeTrash(libraryId: Long): Flow<List<BookEntity>>
+
+    @Query("SELECT * FROM books WHERE libraryId = :libraryId AND trashedAt IS NOT NULL")
+    suspend fun getTrash(libraryId: Long): List<BookEntity>
 
     @Query("SELECT * FROM books WHERE id = :id")
     suspend fun get(id: Long): BookEntity?
@@ -46,6 +54,23 @@ interface BookDao {
         coverPath: String?,
         fileSize: Long,
         lastModified: Long,
+    )
+
+    /** Nach dem Verschieben in den Papierkorb oder zurück. */
+    @Query(
+        """
+        UPDATE books
+        SET documentUri = :documentUri, relativePath = :relativePath,
+            trashedAt = :trashedAt, trashedFrom = :trashedFrom
+        WHERE id = :id
+        """
+    )
+    suspend fun updateLocation(
+        id: Long,
+        documentUri: String,
+        relativePath: String,
+        trashedAt: Long?,
+        trashedFrom: String?,
     )
 
     @Query("DELETE FROM books WHERE id IN (:ids)")
