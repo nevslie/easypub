@@ -17,6 +17,9 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        // Pre-Releases setzen hier ihre Beta-Version ein, z. B. 0.2.0-beta.1. Der versionCode bleibt
+        // gleich, damit sich später der richtige Release darüber installieren lässt.
+        System.getenv("VERSION_NAME")?.let { versionName = it }
     }
 
     // Signierung für Release-Builds. Die Werte kommen aus Umgebungsvariablen,
