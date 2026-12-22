@@ -43,6 +43,8 @@
     <string name="reader_switch_to_light">Buch hell anzeigen</string>
 
     <!-- Auswahlmenü im Reader -->
+    <string name="selection_translate">Übersetzen</string>
+    <string name="selection_search">Google-Suche</string>
     <string name="selection_copy">Kopieren</string>
 
     <!-- Einstellungen -->
@@ -58,5 +60,7 @@
     <string name="message_library_removed">Library entfernt. Die Dateien sind weiterhin im Ordner.</string>
     <string name="message_folder_access_failed">Auf diesen Ordner kann nicht zugegriffen werden.</string>
     <string name="message_scan_failed">Die Library konnte nicht eingelesen werden.</string>
+    <string name="selection_no_browser">Keine App zum Öffnen gefunden.</string>
+    <string name="selection_text_shortened">Der Text ist sehr lang und wurde gekürzt.</string>
     <string name="message_book_open_failed">Das Buch konnte nicht geöffnet werden.</string>
 </resources>
