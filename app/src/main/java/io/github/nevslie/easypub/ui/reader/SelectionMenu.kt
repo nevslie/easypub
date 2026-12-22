@@ -8,6 +8,7 @@ import io.github.nevslie.easypub.R
 
 /** Einträge im Auswahlmenü. Die Reihenfolge hier ist auch die Reihenfolge im Menü. */
 enum class SelectionAction(@param:StringRes val label: Int) {
+    WIKIPEDIA(R.string.selection_wikipedia),
     COPY(R.string.selection_copy),
 }
 

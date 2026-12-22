@@ -1,12 +1,16 @@
 package io.github.nevslie.easypub
 
 import android.content.Context
+import android.content.res.Resources
 import io.github.nevslie.easypub.data.db.AppDatabase
 import io.github.nevslie.easypub.data.library.LibraryRepository
 import io.github.nevslie.easypub.data.library.LibraryScanner
 import io.github.nevslie.easypub.data.readium.Readium
 import io.github.nevslie.easypub.data.readium.ReaderSessions
 import io.github.nevslie.easypub.data.settings.SettingsRepository
+import io.github.nevslie.easypub.data.wikipedia.UrlConnectionHttpClient
+import io.github.nevslie.easypub.data.wikipedia.WikipediaApi
+import io.github.nevslie.easypub.data.wikipedia.WikipediaRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 
@@ -30,6 +34,13 @@ class AppContainer(context: Context) {
         libraryDao = database.libraryDao(),
         bookDao = database.bookDao(),
         scanner = LibraryScanner(context, database.bookDao(), readium),
+    )
+
+    val wikipediaRepository = WikipediaRepository(
+        // Wikipedia verlangt einen User-Agent, der die App und eine Anlaufstelle nennt.
+        http = UrlConnectionHttpClient(userAgent = "easypub (https://github.com/nevslie/easypub)"),
+        // Bei jeder Anfrage neu, weil sich die Gerätesprache ändern kann, während die App läuft.
+        language = { WikipediaApi.languageFor(Resources.getSystem().configuration.locales[0]) },
     )
 
     val readerSessions = ReaderSessions(readium)

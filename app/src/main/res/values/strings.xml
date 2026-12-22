@@ -42,7 +42,23 @@
     <string name="reader_switch_to_dark">Buch dunkel anzeigen</string>
     <string name="reader_switch_to_light">Buch hell anzeigen</string>
 
+    <!-- Wikipedia-Panel im Reader -->
+    <string name="wikipedia_open_article">Ganzen Artikel lesen</string>
+    <string name="wikipedia_choice_title">Artikel zu „%1$s“</string>
+    <string name="wikipedia_not_found_title">Kein Artikel gefunden</string>
+    <string name="wikipedia_not_found_message">Wikipedia hat keinen Treffer für „%1$s“.</string>
+    <string name="wikipedia_search_google">Mit Google suchen</string>
+    <string name="wikipedia_too_long_title">Markierung zu lang</string>
+    <string name="wikipedia_too_long_message">Markiere für Wikipedia nur einen Begriff oder Namen.</string>
+    <string name="wikipedia_offline_title">Keine Internetverbindung</string>
+    <string name="wikipedia_offline_message">Für Wikipedia brauchst du Internet. Prüfe die Verbindung und versuche es noch einmal.</string>
+    <string name="wikipedia_failed_title">Wikipedia antwortet nicht</string>
+    <string name="wikipedia_failed_message">Der Artikel konnte nicht geladen werden. Versuche es noch einmal.</string>
+    <string name="wikipedia_retry">Erneut versuchen</string>
+    <string name="wikipedia_no_browser">Es ist kein Browser installiert.</string>
+
     <!-- Auswahlmenü im Reader -->
+    <string name="selection_wikipedia">Wikipedia</string>
     <string name="selection_copy">Kopieren</string>
 
     <!-- Einstellungen -->
