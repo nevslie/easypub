@@ -42,6 +42,9 @@
     <string name="reader_switch_to_dark">Buch dunkel anzeigen</string>
     <string name="reader_switch_to_light">Buch hell anzeigen</string>
 
+    <!-- Auswahlmenü im Reader -->
+    <string name="selection_copy">Kopieren</string>
+
     <!-- Einstellungen -->
     <string name="settings_title">Einstellungen</string>
     <string name="settings_appearance">Darstellung</string>
