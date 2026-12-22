@@ -115,8 +115,19 @@ class LibraryRepository(
         libraryDao.getAll().forEach { scan(it.id) }
     }
 
-    suspend fun saveProgress(bookId: Long, locatorJson: String, progression: Double?) {
-        bookDao.updateProgress(bookId, locatorJson, progression, System.currentTimeMillis())
+    suspend fun saveProgress(
+        bookId: Long,
+        locatorJson: String,
+        progression: Double?,
+        furthestCandidate: Double?,
+    ) {
+        bookDao.updateProgress(
+            id = bookId,
+            locatorJson = locatorJson,
+            progression = progression,
+            furthestCandidate = furthestCandidate,
+            openedAt = System.currentTimeMillis(),
+        )
     }
 
     private fun takePermission(treeUri: Uri) {

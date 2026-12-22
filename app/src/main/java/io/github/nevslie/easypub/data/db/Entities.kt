@@ -60,6 +60,11 @@ data class BookEntity(
     val locatorJson: String? = null,
     /** Fortschritt im ganzen Buch von 0.0 bis 1.0, basierend auf der aktuellen Lesestelle. */
     val progression: Double? = null,
+    /**
+     * Am weitesten gelesene Stelle von 0.0 bis 1.0, wandert nur nach vorne. Ein eigener Locator
+     * ist nicht nötig: Readium findet die Stelle bei Bedarf über `locateProgression()`.
+     */
+    val furthestProgression: Double? = null,
     val lastOpenedAt: Long? = null,
     val addedAt: Long,
 )

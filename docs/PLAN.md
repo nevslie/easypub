@@ -42,9 +42,9 @@ Die App soll **berechtigungsarm** bleiben.
 
 - Gespeichert wird die **aktuelle Stelle** als Readium-`Locator`, also Kapitel, Position im Kapitel und ein kurzer Textausschnitt. Der Wert hängt am Text und bleibt deshalb auch bei geänderter Schriftgröße korrekt.
 - Das Buch öffnet sich wieder an der aktuellen Stelle.
-- Das Cover in der Library zeigt den Fortschritt in Prozent, ebenfalls basierend auf der aktuellen Stelle.
+- Zusätzlich wird die **am weitesten gelesene Stelle** gespeichert ([#1](https://github.com/nevslie/easypub/issues/1)). Sie wandert nur nach vorne.
+- Das Cover in der Library zeigt den Fortschritt, basierend auf der am weitesten gelesenen Stelle.
 - Der Fortschritt wird in der App-Datenbank gespeichert.
-- Später: die am weitesten gelesene Stelle, siehe [#1](https://github.com/nevslie/easypub/issues/1).
 
 ## Design
 
@@ -70,7 +70,7 @@ Die **Dateien sind die Quelle der Wahrheit**. Die Datenbank ist nur ein Index bz
 ### Datenmodell
 
 - `Library`: id, Name, Ordner-URI, hinzugefügt am
-- `Book`: id, libraryId, Datei-URI, relativer Pfad, Titel, Autor, Cover-Pfad, EPUB-Identifier, Dateigröße, Änderungsdatum (zum Erkennen geänderter Dateien), aktueller Locator, Fortschritt (0–1), zuletzt geöffnet
+- `Book`: id, libraryId, Datei-URI, relativer Pfad, Titel, Autor, Cover-Pfad, EPUB-Identifier, Dateigröße, Änderungsdatum (zum Erkennen geänderter Dateien), aktueller Locator, Fortschritt (0–1), weiteste Stelle (0–1), zuletzt geöffnet
 
 So ist es für spätere Erweiterungen gedacht: Tags und Kategorien kommen als eigene Tabellen mit n:m-Verknüpfung zu `Book` dazu. Am bestehenden Modell muss dafür nichts umgebaut werden.
 
@@ -92,7 +92,6 @@ So ist es für spätere Erweiterungen gedacht: Tags und Kategorien kommen als ei
 
 ## Später (nicht V1)
 
-- Am weitesten gelesene Stelle ([#1](https://github.com/nevslie/easypub/issues/1))
 - EPUBs in eine Library importieren ([#2](https://github.com/nevslie/easypub/issues/2))
 - Tags und Kategorien, um Libraries in Abteilungen zu unterteilen
 - Auswahl der Schriftart im Reader

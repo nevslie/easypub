@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.ActionMode
 import android.view.View
@@ -83,6 +84,12 @@ class ReaderActivity : FragmentActivity() {
                 onBack = ::finish,
             )
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        // Vor super, weil der Text danach für die neue Breite neu umbrochen wird.
+        if (session != null) viewModel.onBeforeRelayout()
+        super.onConfigurationChanged(newConfig)
     }
 
     override fun onPause() {

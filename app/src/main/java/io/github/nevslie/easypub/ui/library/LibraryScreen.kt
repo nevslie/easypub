@@ -233,7 +233,7 @@ private fun BookItem(book: BookEntity, isOpening: Boolean, onClick: () -> Unit) 
                     bookId = book.id,
                     title = book.title,
                     coverPath = book.coverPath,
-                    progression = book.progression,
+                    progression = book.furthestProgression,
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(2f / 3f),
