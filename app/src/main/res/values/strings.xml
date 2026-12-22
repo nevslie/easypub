@@ -41,6 +41,8 @@
     <string name="reader_font_size_percent">%1$d %%</string>
     <string name="reader_switch_to_dark">Buch dunkel anzeigen</string>
     <string name="reader_switch_to_light">Buch hell anzeigen</string>
+    <string name="reader_previous_chapter">Vorheriges Kapitel</string>
+    <string name="reader_next_chapter">Nächstes Kapitel</string>
 
     <!-- Wikipedia-Panel im Reader -->
     <string name="wikipedia_open_article">Ganzen Artikel lesen</string>

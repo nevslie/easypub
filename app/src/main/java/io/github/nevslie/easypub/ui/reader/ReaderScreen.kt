@@ -55,10 +55,12 @@ import io.github.nevslie.easypub.ui.theme.ReaderLightBackground
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
+import org.readium.r2.shared.publication.Publication
 
 @Composable
 fun ReaderScreen(
     title: String,
+    publication: Publication,
     viewModel: ReaderViewModel,
     wikipediaViewModel: WikipediaViewModel,
     onBack: () -> Unit,
@@ -82,6 +84,9 @@ fun ReaderScreen(
                     .windowInsetsPadding(WindowInsets.safeDrawing),
                 onUpdate = { fragment -> navigator = fragment },
             )
+
+            // Oben liegt die Leiste über dem Button, solange sie eingeblendet ist.
+            navigator?.let { ChapterButtons(it, publication, showPrevious = !barVisible) }
 
             AnimatedVisibility(
                 visible = barVisible,

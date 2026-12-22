@@ -32,6 +32,7 @@ Die App soll **berechtigungsarm** bleiben.
 ## Reader
 
 - **Durchgehendes vertikales Scrollen**, kein seitenweises Blättern
+- Kapitelwechsel über **Buttons** am Anfang und Ende eines Kapitels, nicht durch seitliches Wischen
 - Ein Tipp auf den Inhalt blendet oben eine **Leiste** ein mit:
   - einem Umschalter **Hell/Dunkel nur für den Buchinhalt**, unabhängig vom App-Theme (z. B. dunkle App und helles Buch)
   - der **Schriftgröße**

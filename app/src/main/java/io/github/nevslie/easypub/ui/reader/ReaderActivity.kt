@@ -57,6 +57,9 @@ class ReaderActivity : FragmentActivity() {
                     initialPreferences = it.initialSettings.toEpubPreferences(),
                     configuration = EpubNavigatorFragment.Configuration {
                         selectionActionModeCallback = SelectionMenuCallback(::onSelectionAction)
+                        // Seitliches Wischen löst zu leicht aus, dafür gibt es die ChapterButtons.
+                        disablePageTurnsWhileScrolling = true
+                        readiumCssRsProperties = ChapterButtonSpacing
                     },
                 )
             }
@@ -78,6 +81,7 @@ class ReaderActivity : FragmentActivity() {
         setContent {
             ReaderScreen(
                 title = session.book.title,
+                publication = session.publication,
                 viewModel = viewModel,
                 wikipediaViewModel = wikipediaViewModel,
                 onBack = ::finish,
