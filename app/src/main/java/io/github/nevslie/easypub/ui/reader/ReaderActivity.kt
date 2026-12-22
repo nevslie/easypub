@@ -114,6 +114,8 @@ class ReaderActivity : FragmentActivity() {
     private fun handleSelection(action: SelectionAction, text: String, selection: Selection) {
         when (action) {
             SelectionAction.WIKIPEDIA -> wikipediaViewModel.lookUp(text)
+            SelectionAction.TRANSLATE -> translateText(text)
+            SelectionAction.SEARCH -> searchText(text)
             SelectionAction.COPY ->
                 getSystemService<ClipboardManager>()?.setPrimaryClip(ClipData.newPlainText(null, text))
         }
