@@ -101,4 +101,6 @@ dependencies {
     implementation(libs.readium.navigator)
 
     testImplementation(libs.junit)
+    // In lokalen Unit-Tests ist org.json aus dem Android SDK nur eine leere Hülle.
+    testImplementation(libs.org.json)
 }

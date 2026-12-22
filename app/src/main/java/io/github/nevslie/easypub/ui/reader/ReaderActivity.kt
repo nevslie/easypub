@@ -6,11 +6,17 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.ActionMode
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebView
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.content.getSystemService
+import androidx.core.view.descendants
+import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
+import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
 import io.github.nevslie.easypub.appContainer
 import io.github.nevslie.easypub.data.readium.ReaderSession
@@ -37,6 +43,8 @@ class ReaderActivity : FragmentActivity() {
         ReaderViewModel.factory(bookId, session?.initialSettings ?: ReaderSettings())
     }
 
+    private val wikipediaViewModel: WikipediaViewModel by viewModels { WikipediaViewModel.Factory }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val session = session
 
@@ -56,6 +64,9 @@ class ReaderActivity : FragmentActivity() {
             // Die Dummy-Factory verhindert einen Absturz beim Wiederherstellen, danach wird beendet.
             ?: EpubNavigatorFragment.createDummyFactory()
 
+        // Rekursiv, weil die WebViews in den Unter-Fragmenten des Navigators liegen.
+        supportFragmentManager.registerFragmentLifecycleCallbacks(BlockBookNetworkAccess, true)
+
         super.onCreate(savedInstanceState)
 
         if (session == null) {
@@ -68,6 +79,7 @@ class ReaderActivity : FragmentActivity() {
             ReaderScreen(
                 title = session.book.title,
                 viewModel = viewModel,
+                wikipediaViewModel = wikipediaViewModel,
                 onBack = ::finish,
             )
         }
@@ -101,12 +113,25 @@ class ReaderActivity : FragmentActivity() {
 
     private fun handleSelection(action: SelectionAction, text: String, selection: Selection) {
         when (action) {
+            SelectionAction.WIKIPEDIA -> wikipediaViewModel.lookUp(text)
             SelectionAction.TRANSLATE -> translateText(text)
             SelectionAction.SEARCH -> searchText(text)
             SelectionAction.COPY ->
                 getSystemService<ClipboardManager>()?.setPrimaryClip(ClipData.newPlainText(null, text))
             SelectionAction.SHARE ->
                 session?.let { startActivity(it.quote(text, selection.locator).toShareIntent()) }
+        }
+    }
+
+    /**
+     * Die INTERNET-Berechtigung ist nur für Wikipedia da. Ohne diese Sperre könnten damit auch
+     * Bücher Inhalte aus dem Netz nachladen und so zum Beispiel das Lesen nachverfolgen.
+     */
+    private object BlockBookNetworkAccess : FragmentManager.FragmentLifecycleCallbacks() {
+        override fun onFragmentViewCreated(fm: FragmentManager, f: Fragment, v: View, state: Bundle?) {
+            (sequenceOf(v) + ((v as? ViewGroup)?.descendants ?: emptySequence()))
+                .filterIsInstance<WebView>()
+                .forEach { it.settings.blockNetworkLoads = true }
         }
     }
 

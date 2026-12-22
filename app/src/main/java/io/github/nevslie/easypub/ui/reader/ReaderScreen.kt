@@ -60,6 +60,7 @@ import org.readium.r2.navigator.input.TapEvent
 fun ReaderScreen(
     title: String,
     viewModel: ReaderViewModel,
+    wikipediaViewModel: WikipediaViewModel,
     onBack: () -> Unit,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -99,6 +100,8 @@ fun ReaderScreen(
                 )
             }
         }
+
+        WikipediaSheet(wikipediaViewModel)
     }
 
     // Einmal pro Navigator: Tippen blendet die Leiste ein/aus, Positionswechsel werden gespeichert.

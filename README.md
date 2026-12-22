@@ -26,7 +26,8 @@ app/src/main/java/io/github/nevslie/easypub/
 │   ├── db/                  Room: Libraries, Bücher, Lesefortschritt
 │   ├── library/             Libraries verwalten, Ordner scannen
 │   ├── readium/             EPUBs öffnen (Readium)
-│   └── settings/            DataStore: App-Theme, Reader-Einstellungen
+│   ├── settings/            DataStore: App-Theme, Reader-Einstellungen
+│   └── wikipedia/           Zusammenfassungen von Wikipedia laden
 ├── domain/                  reine Logik (Suche, Fortschritt)
 └── ui/
     ├── libraries/           Startseite mit Library-Kacheln
