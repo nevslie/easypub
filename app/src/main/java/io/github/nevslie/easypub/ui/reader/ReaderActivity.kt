@@ -1,15 +1,22 @@
 package io.github.nevslie.easypub.ui.reader
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.ActionMode
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.core.content.getSystemService
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
 import io.github.nevslie.easypub.appContainer
 import io.github.nevslie.easypub.data.readium.ReaderSession
 import io.github.nevslie.easypub.data.settings.ReaderSettings
+import kotlinx.coroutines.launch
+import org.readium.r2.navigator.Selection
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 
@@ -40,6 +47,9 @@ class ReaderActivity : FragmentActivity() {
                 EpubNavigatorFactory(it.publication).createFragmentFactory(
                     initialLocator = it.initialLocator,
                     initialPreferences = it.initialSettings.toEpubPreferences(),
+                    configuration = EpubNavigatorFragment.Configuration {
+                        selectionActionModeCallback = SelectionMenuCallback(::onSelectionAction)
+                    },
                 )
             }
             // Das Buch ist nicht mehr geöffnet (z. B. weil Android die App beendet hatte).
@@ -71,6 +81,31 @@ class ReaderActivity : FragmentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         if (isFinishing) appContainer.readerSessions.close(bookId)
+    }
+
+    private fun onSelectionAction(action: SelectionAction, mode: ActionMode) {
+        val navigator = supportFragmentManager.fragments
+            .filterIsInstance<EpubNavigatorFragment>()
+            .firstOrNull() ?: return
+
+        lifecycleScope.launch {
+            // Erst lesen, dann schließen: Mit dem Menü verschwindet auch die Markierung.
+            val selection = navigator.currentSelection()
+            mode.finish()
+            navigator.clearSelection()
+
+            val text = selection?.locator?.text?.highlight?.trim()
+            if (!text.isNullOrEmpty()) handleSelection(action, text, selection)
+        }
+    }
+
+    private fun handleSelection(action: SelectionAction, text: String, selection: Selection) {
+        when (action) {
+            SelectionAction.TRANSLATE -> translateText(text)
+            SelectionAction.SEARCH -> searchText(text)
+            SelectionAction.COPY ->
+                getSystemService<ClipboardManager>()?.setPrimaryClip(ClipData.newPlainText(null, text))
+        }
     }
 
     companion object {
