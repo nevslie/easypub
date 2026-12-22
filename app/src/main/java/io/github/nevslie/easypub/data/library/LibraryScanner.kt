@@ -6,14 +6,11 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.util.Log
-import android.util.Size
 import io.github.nevslie.easypub.data.db.BookDao
 import io.github.nevslie.easypub.data.db.BookEntity
 import io.github.nevslie.easypub.data.db.LibraryEntity
-import io.github.nevslie.easypub.data.readium.Readium
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.readium.r2.shared.publication.services.coverFitting
 import java.io.File
 
 /**
@@ -26,7 +23,7 @@ import java.io.File
 class LibraryScanner(
     private val context: Context,
     private val bookDao: BookDao,
-    private val readium: Readium,
+    private val metadataReader: BookMetadataReader,
 ) {
 
     private val contentResolver: ContentResolver = context.contentResolver
@@ -99,28 +96,8 @@ class LibraryScanner(
         )
     }
 
-    private suspend fun readMetadata(file: EpubFile): Metadata {
-        val fallbackTitle = EpubFiles.titleFromFileName(file.name)
-        val publication = readium.open(file.uri).getOrElse { error ->
-            Log.w(TAG, "EPUB konnte nicht gelesen werden: ${file.relativePath}", error)
-            return Metadata(title = fallbackTitle, author = null, identifier = null, cover = null)
-        }
-        return try {
-            val metadata = publication.metadata
-            Metadata(
-                title = metadata.title?.takeIf { it.isNotBlank() } ?: fallbackTitle,
-                author = metadata.authors
-                    .map { it.name }
-                    .filter { it.isNotBlank() }
-                    .joinToString(", ")
-                    .ifBlank { null },
-                identifier = metadata.identifier,
-                cover = publication.coverFitting(COVER_SIZE),
-            )
-        } finally {
-            publication.close()
-        }
-    }
+    private suspend fun readMetadata(file: EpubFile): BookMetadata =
+        metadataReader.read(file.uri, file.name, withCover = true)
 
     private fun saveCover(bookId: Long, bitmap: Bitmap): String? =
         try {
@@ -176,16 +153,8 @@ class LibraryScanner(
         val lastModified: Long,
     )
 
-    private data class Metadata(
-        val title: String,
-        val author: String?,
-        val identifier: String?,
-        val cover: Bitmap?,
-    )
-
     private companion object {
         const val TAG = "LibraryScanner"
-        val COVER_SIZE = Size(480, 720)
         val CHILD_COLUMNS = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,

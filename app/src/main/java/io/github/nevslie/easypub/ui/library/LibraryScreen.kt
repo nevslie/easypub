@@ -21,8 +21,10 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
@@ -57,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -80,6 +83,7 @@ fun LibraryScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
+    val duplicateTitles by viewModel.duplicateTitles.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
 
@@ -221,6 +225,14 @@ fun LibraryScreen(
         }
     }
 
+    if (duplicateTitles.isNotEmpty()) {
+        DuplicatesDialog(
+            titles = duplicateTitles,
+            onImport = { viewModel.resumeImport(includeDuplicates = true) },
+            onSkip = { viewModel.resumeImport(includeDuplicates = false) },
+        )
+    }
+
     if (askForWriteAccess) {
         AlertDialog(
             onDismissRequest = { askForWriteAccess = false },
@@ -239,6 +251,28 @@ fun LibraryScreen(
             },
         )
     }
+}
+
+/** Fragt nach, bevor Bücher ein zweites Mal importiert werden. Alle übrigen kommen in jedem Fall dazu. */
+@Composable
+private fun DuplicatesDialog(titles: List<String>, onImport: () -> Unit, onSkip: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onSkip,
+        title = { Text(pluralStringResource(R.plurals.import_duplicates_title, titles.size, titles.size)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(titles.joinToString("\n") { "• $it" })
+                Spacer(Modifier.height(12.dp))
+                Text(pluralStringResource(R.plurals.import_duplicates_message, titles.size))
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onImport) { Text(stringResource(R.string.import_duplicates_confirm)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onSkip) { Text(stringResource(R.string.import_duplicates_skip)) }
+        },
+    )
 }
 
 /**
