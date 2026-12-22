@@ -1,5 +1,8 @@
 package io.github.nevslie.easypub.ui.library
 
+import android.content.res.Resources
+import android.net.Uri
+import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -24,10 +27,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FolderOff
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,12 +42,16 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -56,10 +65,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.nevslie.easypub.R
 import io.github.nevslie.easypub.data.db.BookEntity
+import io.github.nevslie.easypub.data.library.EpubFiles
+import io.github.nevslie.easypub.data.library.ImportResult
 import io.github.nevslie.easypub.ui.components.BookCover
 import io.github.nevslie.easypub.ui.components.EmptyState
 import io.github.nevslie.easypub.ui.components.LargeTitle
 import io.github.nevslie.easypub.ui.reader.ReaderActivity
+import kotlinx.coroutines.launch
 
 @Composable
 fun LibraryScreen(
@@ -75,11 +87,28 @@ fun LibraryScreen(
         uri?.let(viewModel::relink)
     }
 
+    val pickFolderForImport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        uri?.let(viewModel::grantWriteAccess)
+    }
+    val pickBooks = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments(),
+        viewModel::importBooks,
+    )
+    var askForWriteAccess by rememberSaveable { mutableStateOf(false) }
+
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
                 is LibraryEvent.OpenReader -> context.startActivity(ReaderActivity.intent(context, event.bookId))
-                is LibraryEvent.ShowMessage -> snackbarHostState.showSnackbar(context.getString(event.message))
+                // Snackbars in eigenen Coroutinen, damit eine sichtbare Meldung die nächste Aktion nicht aufhält.
+                is LibraryEvent.ShowMessage -> launch {
+                    snackbarHostState.showSnackbar(context.getString(event.message))
+                }
+                is LibraryEvent.ShowImportResult -> launch {
+                    snackbarHostState.showSnackbar(importMessage(context.resources, event.result))
+                }
+                LibraryEvent.AskForWriteAccess -> askForWriteAccess = true
+                LibraryEvent.ChooseImportFiles -> pickBooks.launch(IMPORT_MIME_TYPES)
             }
         }
     }
@@ -112,7 +141,15 @@ fun LibraryScreen(
                         }
                     },
                     actions = {
-                        if (uiState.isScanning) {
+                        if (uiState.hasAccess && uiState.library != null) {
+                            IconButton(onClick = viewModel::startImport, enabled = !uiState.isImporting) {
+                                Icon(
+                                    Icons.Outlined.FileDownload,
+                                    contentDescription = stringResource(R.string.library_import),
+                                )
+                            }
+                        }
+                        if (uiState.isScanning || uiState.isImporting) {
                             CircularProgressIndicator(
                                 strokeWidth = 2.dp,
                                 modifier = Modifier
@@ -142,7 +179,7 @@ fun LibraryScreen(
                 }
 
                 uiState.totalBookCount == 0 -> fullWidthItem {
-                    if (uiState.isScanning) {
+                    if (uiState.isScanning || uiState.isImporting) {
                         EmptyState(
                             icon = Icons.AutoMirrored.Outlined.MenuBook,
                             title = stringResource(R.string.library_scanning_title),
@@ -153,6 +190,8 @@ fun LibraryScreen(
                             icon = Icons.AutoMirrored.Outlined.MenuBook,
                             title = stringResource(R.string.library_empty_title),
                             message = stringResource(R.string.library_empty_message),
+                            actionLabel = stringResource(R.string.library_import),
+                            onAction = viewModel::startImport,
                         )
                     }
                 }
@@ -181,7 +220,49 @@ fun LibraryScreen(
             }
         }
     }
+
+    if (askForWriteAccess) {
+        AlertDialog(
+            onDismissRequest = { askForWriteAccess = false },
+            title = { Text(stringResource(R.string.import_no_write_access_title)) },
+            text = {
+                Text(stringResource(R.string.import_no_write_access_message, uiState.library?.name.orEmpty()))
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    askForWriteAccess = false
+                    pickFolderForImport.launch(uiState.library?.let { folderDocumentUri(it.treeUri) })
+                }) { Text(stringResource(R.string.library_select_folder_again)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { askForWriteAccess = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
 }
+
+/**
+ * Manche Dateimanager melden EPUBs nur als `application/octet-stream`. Was davon kein EPUB ist,
+ * wird beim Import aussortiert.
+ */
+private val IMPORT_MIME_TYPES = arrayOf(EpubFiles.EPUB_MIME_TYPE, "application/octet-stream")
+
+/** Öffnet die Ordnerauswahl direkt im Ordner der Library. */
+private fun folderDocumentUri(treeUri: String): Uri {
+    val uri = Uri.parse(treeUri)
+    return DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri))
+}
+
+/** Z. B. „2 Bücher importiert, 1 Import fehlgeschlagen“. */
+private fun importMessage(resources: Resources, result: ImportResult): String =
+    result.parts.joinToString(", ") { (part, count) ->
+        val text = when (part) {
+            ImportResult.Part.IMPORTED -> R.plurals.import_succeeded
+            ImportResult.Part.FAILED -> R.plurals.import_failed
+            ImportResult.Part.REJECTED -> R.plurals.import_rejected
+        }
+        resources.getQuantityString(text, count, count)
+    }
 
 private fun LazyGridScope.fullWidthItem(
     content: @Composable () -> Unit,

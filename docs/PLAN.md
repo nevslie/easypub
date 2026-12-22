@@ -21,6 +21,7 @@ Die App soll **berechtigungsarm** bleiben.
 
 - Kein gerätweiter Scan nach EPUBs und keine Berechtigung „Zugriff auf alle Dateien“
 - Zugriff ausschließlich auf die registrierten Library-Ordner
+- Schreibrecht auf den Library-Ordner nur für den Import: Ausgewählte EPUBs werden hineinkopiert, bestehende Dateien nie überschrieben.
 
 ## Screens
 

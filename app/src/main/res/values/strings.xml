@@ -29,7 +29,24 @@
     <string name="library_scanning_title">Bücher werden eingelesen …</string>
     <string name="library_scanning_message">Das kann bei vielen Büchern einen Moment dauern.</string>
     <string name="library_empty_title">Keine EPUBs gefunden</string>
-    <string name="library_empty_message">Lege EPUB-Dateien in diesen Ordner oder einen Unterordner und lies die Library neu ein.</string>
+    <string name="library_empty_message">Importiere EPUBs oder lege sie selbst in diesen Ordner und lies die Library neu ein.</string>
+
+    <!-- Import -->
+    <string name="library_import">Importieren</string>
+    <string name="import_no_write_access_title">Schreibzugriff fehlt</string>
+    <string name="import_no_write_access_message">easypub darf den Ordner „%1$s“ bisher nur lesen. Wähle denselben Ordner noch einmal aus, damit Bücher hineinkopiert werden können. Deine Bücher und der Lesefortschritt bleiben erhalten.</string>
+    <plurals name="import_succeeded">
+        <item quantity="one">%d Buch importiert</item>
+        <item quantity="other">%d Bücher importiert</item>
+    </plurals>
+    <plurals name="import_failed">
+        <item quantity="one">%d Import fehlgeschlagen</item>
+        <item quantity="other">%d Importe fehlgeschlagen</item>
+    </plurals>
+    <plurals name="import_rejected">
+        <item quantity="one">%d Datei ist kein EPUB</item>
+        <item quantity="other">%d Dateien sind keine EPUBs</item>
+    </plurals>
 
     <!-- Suche -->
     <string name="search_placeholder">Titel oder Autor suchen</string>
@@ -76,6 +93,8 @@
     <string name="message_library_exists">Dieser Ordner ist bereits eine Library.</string>
     <string name="message_library_removed">Library entfernt. Die Dateien sind weiterhin im Ordner.</string>
     <string name="message_folder_access_failed">Auf diesen Ordner kann nicht zugegriffen werden.</string>
+    <string name="message_folder_read_only">In diesen Ordner kann easypub nicht schreiben. Lesen funktioniert weiterhin.</string>
+    <string name="message_other_folder">Das ist ein anderer Ordner. Wähle den Ordner dieser Library aus.</string>
     <string name="message_scan_failed">Die Library konnte nicht eingelesen werden.</string>
     <string name="selection_no_browser">Keine App zum Öffnen gefunden.</string>
     <string name="selection_text_shortened">Der Text ist sehr lang und wurde gekürzt.</string>

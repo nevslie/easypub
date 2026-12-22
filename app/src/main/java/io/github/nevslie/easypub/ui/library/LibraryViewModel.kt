@@ -12,6 +12,9 @@ import io.github.nevslie.easypub.AppContainer
 import io.github.nevslie.easypub.R
 import io.github.nevslie.easypub.data.db.BookEntity
 import io.github.nevslie.easypub.data.db.LibraryEntity
+import io.github.nevslie.easypub.data.library.BookImporter
+import io.github.nevslie.easypub.data.library.ImportResult
+import io.github.nevslie.easypub.data.library.LibraryRepository.WriteAccessResult
 import io.github.nevslie.easypub.domain.BookSearch
 import io.github.nevslie.easypub.ui.util.appContainer
 import kotlinx.coroutines.channels.Channel
@@ -29,6 +32,7 @@ data class LibraryUiState(
     val library: LibraryEntity? = null,
     val hasAccess: Boolean = true,
     val isScanning: Boolean = false,
+    val isImporting: Boolean = false,
     /** Alle Bücher der Library, unabhängig von der Suche. */
     val totalBookCount: Int = 0,
     /** Bücher passend zur aktuellen Suche. */
@@ -39,6 +43,11 @@ data class LibraryUiState(
 sealed interface LibraryEvent {
     data class OpenReader(val bookId: Long) : LibraryEvent
     data class ShowMessage(val message: Int) : LibraryEvent
+    data class ShowImportResult(val result: ImportResult) : LibraryEvent
+
+    /** Vor dem Import muss der Ordner erneut ausgewählt werden, weil das Schreibrecht fehlt. */
+    data object AskForWriteAccess : LibraryEvent
+    data object ChooseImportFiles : LibraryEvent
 }
 
 class LibraryViewModel(
@@ -49,6 +58,8 @@ class LibraryViewModel(
     private val libraryId: Long = checkNotNull(savedStateHandle[ARG_LIBRARY_ID])
 
     private val repository = container.libraryRepository
+
+    private val importer = container.bookImporter
 
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
@@ -61,15 +72,19 @@ class LibraryViewModel(
     val uiState: StateFlow<LibraryUiState> = combine(
         repository.observeLibrary(libraryId),
         repository.observeBooks(libraryId),
-        repository.scanningLibraryIds,
+        // combine() nimmt höchstens fünf Flows, daher hier zusammengefasst.
+        combine(repository.scanningLibraryIds, importer.importingLibraryIds) { scanning, importing ->
+            (libraryId in scanning) to (libraryId in importing)
+        },
         _query,
         openingBookId,
-    ) { library, books, scanning, query, opening ->
+    ) { library, books, (isScanning, isImporting), query, opening ->
         LibraryUiState(
             isLoading = false,
             library = library,
             hasAccess = library != null && repository.hasAccess(library),
-            isScanning = libraryId in scanning,
+            isScanning = isScanning,
+            isImporting = isImporting,
             totalBookCount = books.size,
             books = BookSearch.filter(books, query) { listOf(it.title, it.author) },
             openingBookId = opening,
@@ -96,6 +111,46 @@ class LibraryViewModel(
                 return@launch
             }
             refresh()
+        }
+    }
+
+    fun startImport() {
+        val library = uiState.value.library ?: return
+        _events.trySend(
+            if (repository.canWrite(library)) LibraryEvent.ChooseImportFiles else LibraryEvent.AskForWriteAccess
+        )
+    }
+
+    /** Nach der erneuten Ordnerauswahl geht es direkt mit der Dateiauswahl weiter. */
+    fun grantWriteAccess(treeUri: Uri) {
+        viewModelScope.launch {
+            val result = try {
+                repository.requestWriteAccess(libraryId, treeUri)
+            } catch (e: SecurityException) {
+                _events.send(LibraryEvent.ShowMessage(R.string.message_folder_access_failed))
+                return@launch
+            }
+            _events.send(
+                when (result) {
+                    WriteAccessResult.GRANTED -> LibraryEvent.ChooseImportFiles
+                    WriteAccessResult.READ_ONLY -> LibraryEvent.ShowMessage(R.string.message_folder_read_only)
+                    WriteAccessResult.OTHER_FOLDER -> LibraryEvent.ShowMessage(R.string.message_other_folder)
+                }
+            )
+        }
+    }
+
+    fun importBooks(sources: List<Uri>) {
+        if (sources.isEmpty()) return
+        // appScope: Der Import soll weiterlaufen, wenn man die Library verlässt.
+        container.appScope.launch {
+            when (val outcome = importer.import(libraryId, sources)) {
+                BookImporter.Outcome.NoWriteAccess -> _events.send(LibraryEvent.AskForWriteAccess)
+                is BookImporter.Outcome.Done -> {
+                    _events.send(LibraryEvent.ShowImportResult(outcome.result))
+                    if (!outcome.scanSucceeded) _events.send(LibraryEvent.ShowMessage(R.string.message_scan_failed))
+                }
+            }
         }
     }
 

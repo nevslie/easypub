@@ -3,6 +3,7 @@ package io.github.nevslie.easypub
 import android.content.Context
 import android.content.res.Resources
 import io.github.nevslie.easypub.data.db.AppDatabase
+import io.github.nevslie.easypub.data.library.BookImporter
 import io.github.nevslie.easypub.data.library.LibraryRepository
 import io.github.nevslie.easypub.data.library.LibraryScanner
 import io.github.nevslie.easypub.data.readium.Readium
@@ -35,6 +36,8 @@ class AppContainer(context: Context) {
         bookDao = database.bookDao(),
         scanner = LibraryScanner(context, database.bookDao(), readium),
     )
+
+    val bookImporter = BookImporter(context.contentResolver, libraryRepository)
 
     val wikipediaRepository = WikipediaRepository(
         // Wikipedia verlangt einen User-Agent, der die App und eine Anlaufstelle nennt.
