@@ -47,7 +47,7 @@ class LibraryScanner(
                     updateBook(known, file)
                 known.documentUri != file.uri.toString() ->
                     // Ordner wurde neu ausgewählt: Datei unverändert, nur die URI ist neu.
-                    bookDao.update(known.copy(documentUri = file.uri.toString()))
+                    bookDao.updateDocumentUri(known.id, file.uri.toString())
             }
         }
 
@@ -81,24 +81,21 @@ class LibraryScanner(
             )
         )
         val coverPath = metadata.cover?.let { saveCover(id, it) }
-        if (coverPath != null) {
-            bookDao.get(id)?.let { bookDao.update(it.copy(coverPath = coverPath)) }
-        }
+        if (coverPath != null) bookDao.updateCover(id, coverPath)
     }
 
     private suspend fun updateBook(book: BookEntity, file: EpubFile) {
         val metadata = readMetadata(file)
         val coverPath = metadata.cover?.let { saveCover(book.id, it) }
-        bookDao.update(
-            book.copy(
-                documentUri = file.uri.toString(),
-                title = metadata.title,
-                author = metadata.author,
-                identifier = metadata.identifier,
-                coverPath = coverPath,
-                fileSize = file.size,
-                lastModified = file.lastModified,
-            )
+        bookDao.updateFile(
+            id = book.id,
+            documentUri = file.uri.toString(),
+            title = metadata.title,
+            author = metadata.author,
+            identifier = metadata.identifier,
+            coverPath = coverPath,
+            fileSize = file.size,
+            lastModified = file.lastModified,
         )
     }
 

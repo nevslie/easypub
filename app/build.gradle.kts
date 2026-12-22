@@ -103,4 +103,6 @@ dependencies {
     testImplementation(libs.junit)
     // In lokalen Unit-Tests ist org.json aus dem Android SDK nur eine leere Hülle.
     testImplementation(libs.org.json)
+    // Echte SQLite-Datenbank für den Test der Room-Migrationen.
+    testImplementation(libs.sqlite.jdbc)
 }
