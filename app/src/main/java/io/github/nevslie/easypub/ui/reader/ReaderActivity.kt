@@ -103,6 +103,8 @@ class ReaderActivity : FragmentActivity() {
         when (action) {
             SelectionAction.COPY ->
                 getSystemService<ClipboardManager>()?.setPrimaryClip(ClipData.newPlainText(null, text))
+            SelectionAction.SHARE ->
+                session?.let { startActivity(it.quote(text, selection.locator).toShareIntent()) }
         }
     }
 

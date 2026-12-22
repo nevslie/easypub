@@ -9,6 +9,7 @@ import io.github.nevslie.easypub.R
 /** Einträge im Auswahlmenü. Die Reihenfolge hier ist auch die Reihenfolge im Menü. */
 enum class SelectionAction(@param:StringRes val label: Int) {
     COPY(R.string.selection_copy),
+    SHARE(R.string.selection_share),
 }
 
 /**
