@@ -105,6 +105,8 @@ class ReaderActivity : FragmentActivity() {
             SelectionAction.SEARCH -> searchText(text)
             SelectionAction.COPY ->
                 getSystemService<ClipboardManager>()?.setPrimaryClip(ClipData.newPlainText(null, text))
+            SelectionAction.SHARE ->
+                session?.let { startActivity(it.quote(text, selection.locator).toShareIntent()) }
         }
     }
 

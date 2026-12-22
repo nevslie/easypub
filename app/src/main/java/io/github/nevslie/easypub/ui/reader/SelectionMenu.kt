@@ -11,6 +11,7 @@ enum class SelectionAction(@param:StringRes val label: Int) {
     TRANSLATE(R.string.selection_translate),
     SEARCH(R.string.selection_search),
     COPY(R.string.selection_copy),
+    SHARE(R.string.selection_share),
 }
 
 /**

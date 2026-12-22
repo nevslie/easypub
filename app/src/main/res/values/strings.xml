@@ -46,6 +46,7 @@
     <string name="selection_translate">Übersetzen</string>
     <string name="selection_search">Google-Suche</string>
     <string name="selection_copy">Kopieren</string>
+    <string name="selection_share">Teilen</string>
 
     <!-- Einstellungen -->
     <string name="settings_title">Einstellungen</string>
