@@ -12,7 +12,7 @@ interface LibraryDao {
         """
         SELECT libraries.*, COUNT(books.id) AS bookCount
         FROM libraries
-        LEFT JOIN books ON books.libraryId = libraries.id
+        LEFT JOIN books ON books.libraryId = libraries.id AND books.trashedAt IS NULL
         GROUP BY libraries.id
         ORDER BY libraries.name COLLATE NOCASE
         """

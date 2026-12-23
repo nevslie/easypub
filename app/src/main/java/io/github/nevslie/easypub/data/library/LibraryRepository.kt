@@ -97,7 +97,7 @@ class LibraryRepository(
      */
     suspend fun removeLibrary(libraryId: Long) {
         val library = libraryDao.get(libraryId) ?: return
-        scanner.deleteCovers(bookDao.getByLibrary(libraryId))
+        scanner.deleteCovers(bookDao.getByLibrary(libraryId) + bookDao.getTrash(libraryId))
         libraryDao.delete(libraryId)
         releasePermission(Uri.parse(library.treeUri))
     }
@@ -130,6 +130,9 @@ class LibraryRepository(
             _scanningLibraryIds.update { it - libraryId }
         }
     }
+
+    /** Führt [block] aus, während garantiert kein Scan läuft. */
+    suspend fun withoutScan(block: suspend () -> Unit) = scanMutex.withLock { block() }
 
     suspend fun scanAll() {
         libraryDao.getAll().forEach { scan(it.id) }

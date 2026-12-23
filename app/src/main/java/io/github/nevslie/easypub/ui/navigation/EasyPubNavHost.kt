@@ -10,13 +10,18 @@ import io.github.nevslie.easypub.ui.libraries.LibrariesScreen
 import io.github.nevslie.easypub.ui.library.LibraryScreen
 import io.github.nevslie.easypub.ui.library.LibraryViewModel
 import io.github.nevslie.easypub.ui.settings.SettingsScreen
+import io.github.nevslie.easypub.ui.trash.TrashScreen
+import io.github.nevslie.easypub.ui.trash.TrashViewModel
 
 private object Routes {
     const val LIBRARIES = "libraries"
     const val LIBRARY = "library/{${LibraryViewModel.ARG_LIBRARY_ID}}"
+    const val TRASH = "library/{${TrashViewModel.ARG_LIBRARY_ID}}/trash"
     const val SETTINGS = "settings"
 
     fun library(id: Long) = "library/$id"
+
+    fun trash(libraryId: Long) = "library/$libraryId/trash"
 }
 
 /**
@@ -38,7 +43,16 @@ fun EasyPubNavHost() {
             route = Routes.LIBRARY,
             arguments = listOf(navArgument(LibraryViewModel.ARG_LIBRARY_ID) { type = NavType.LongType }),
         ) {
-            LibraryScreen(onBack = { navController.popBackStack() })
+            LibraryScreen(
+                onBack = { navController.popBackStack() },
+                onOpenTrash = { navController.navigate(Routes.trash(it)) },
+            )
+        }
+        composable(
+            route = Routes.TRASH,
+            arguments = listOf(navArgument(TrashViewModel.ARG_LIBRARY_ID) { type = NavType.LongType }),
+        ) {
+            TrashScreen(onBack = { navController.popBackStack() })
         }
         composable(Routes.SETTINGS) {
             SettingsScreen(onBack = { navController.popBackStack() })

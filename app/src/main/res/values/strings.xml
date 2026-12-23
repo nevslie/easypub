@@ -5,6 +5,7 @@
     <!-- Allgemein -->
     <string name="back">Zurück</string>
     <string name="cancel">Abbrechen</string>
+    <string name="undo">Rückgängig</string>
 
     <!-- Libraries (Startseite) -->
     <string name="libraries_title">Bibliothek</string>
@@ -34,7 +35,7 @@
     <!-- Import -->
     <string name="library_import">Importieren</string>
     <string name="import_no_write_access_title">Schreibzugriff fehlt</string>
-    <string name="import_no_write_access_message">easypub darf den Ordner „%1$s“ bisher nur lesen. Wähle denselben Ordner noch einmal aus, damit Bücher hineinkopiert werden können. Deine Bücher und der Lesefortschritt bleiben erhalten.</string>
+    <string name="import_no_write_access_message">easypub darf den Ordner „%1$s“ bisher nur lesen. Wähle denselben Ordner noch einmal aus, damit easypub Bücher importieren und löschen kann. Deine Bücher und der Lesefortschritt bleiben erhalten.</string>
     <plurals name="import_succeeded">
         <item quantity="one">%d Buch importiert</item>
         <item quantity="other">%d Bücher importiert</item>
@@ -58,6 +59,23 @@
     </plurals>
     <string name="import_duplicates_confirm">Trotzdem importieren</string>
     <string name="import_duplicates_skip">Überspringen</string>
+
+    <!-- Papierkorb -->
+    <string name="book_trash">In den Papierkorb</string>
+    <string name="trash_title">Papierkorb</string>
+    <string name="trash_deleted_on">Gelöscht am %1$s</string>
+    <string name="trash_restore">Wiederherstellen</string>
+    <string name="trash_empty">Leeren</string>
+    <string name="trash_empty_title">Papierkorb leeren?</string>
+    <string name="trash_delete_title">„%1$s“ endgültig löschen?</string>
+    <string name="trash_delete_message">Das lässt sich nicht rückgängig machen. Auch der Lesefortschritt geht verloren.</string>
+    <string name="trash_delete_confirm">Endgültig löschen</string>
+    <string name="trash_nothing_title">Der Papierkorb ist leer</string>
+    <string name="trash_nothing_message">Gelöschte Bücher bleiben hier, bis du sie wiederherstellst oder endgültig löschst.</string>
+    <string name="trash_restore_failed">Das Buch konnte nicht wiederhergestellt werden.</string>
+    <string name="trash_delete_failed">Nicht alles konnte gelöscht werden.</string>
+    <string name="message_book_trashed">„%1$s“ liegt jetzt im Papierkorb.</string>
+    <string name="message_book_trash_failed">Das Buch konnte nicht gelöscht werden.</string>
 
     <!-- Suche -->
     <string name="search_placeholder">Titel oder Autor suchen</string>

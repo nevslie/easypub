@@ -21,7 +21,8 @@ Die App soll **berechtigungsarm** bleiben.
 
 - Kein gerätweiter Scan nach EPUBs und keine Berechtigung „Zugriff auf alle Dateien“
 - Zugriff ausschließlich auf die registrierten Library-Ordner
-- Schreibrecht auf den Library-Ordner nur für den Import: Ausgewählte EPUBs werden hineinkopiert, bestehende Dateien nie überschrieben.
+- Schreibrecht auf den Library-Ordner nur für Import und Papierkorb: Ausgewählte EPUBs werden hineinkopiert, bestehende Dateien nie überschrieben.
+- Gelöschte Bücher landen im Unterordner `.trash` der Library und lassen sich samt Lesefortschritt wiederherstellen. Endgültig gelöscht wird nur auf ausdrücklichen Wunsch.
 
 ## Screens
 
@@ -72,7 +73,7 @@ Die **Dateien sind die Quelle der Wahrheit**. Die Datenbank ist nur ein Index bz
 ### Datenmodell
 
 - `Library`: id, Name, Ordner-URI, hinzugefügt am
-- `Book`: id, libraryId, Datei-URI, relativer Pfad, Titel, Autor, Cover-Pfad, EPUB-Identifier, Dateigröße, Änderungsdatum (zum Erkennen geänderter Dateien), aktueller Locator, Fortschritt (0–1), weiteste Stelle (0–1), zuletzt geöffnet
+- `Book`: id, libraryId, Datei-URI, relativer Pfad, Titel, Autor, Cover-Pfad, EPUB-Identifier, Dateigröße, Änderungsdatum (zum Erkennen geänderter Dateien), aktueller Locator, Fortschritt (0–1), weiteste Stelle (0–1), zuletzt geöffnet, gelöscht am und früherer Pfad (für den Papierkorb)
 
 So ist es für spätere Erweiterungen gedacht: Tags und Kategorien kommen als eigene Tabellen mit n:m-Verknüpfung zu `Book` dazu. Am bestehenden Modell muss dafür nichts umgebaut werden.
 

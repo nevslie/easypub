@@ -1,5 +1,6 @@
 package io.github.nevslie.easypub.data.db
 
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import org.json.JSONArray
 import org.json.JSONObject
@@ -39,6 +40,31 @@ class MigrationTest {
         setUp()
         createSchema(2)
         assertEquals(describeSchema(), migrated)
+    }
+
+    @Test
+    fun `migration 2 to 3 results in the exported schema`() {
+        createSchema(2)
+        migrate(AppDatabase.MIGRATION_2_3)
+        val migrated = describeSchema()
+
+        connection.close()
+        setUp()
+        createSchema(3)
+        assertEquals(describeSchema(), migrated)
+    }
+
+    @Test
+    fun `migration 2 to 3 keeps books outside the trash`() {
+        createSchema(1)
+        insertBooks()
+        migrate()
+        val before = rows("SELECT * FROM books ORDER BY id")
+        migrate(AppDatabase.MIGRATION_2_3)
+
+        val columns = before.first().keys.joinToString()
+        assertEquals(before, rows("SELECT $columns FROM books ORDER BY id"))
+        assertEquals(2, rows("SELECT id FROM books WHERE trashedAt IS NULL AND trashedFrom IS NULL").size)
     }
 
     @Test
@@ -113,7 +139,7 @@ class MigrationTest {
         rows("SELECT furthestProgression FROM books ORDER BY id").map { it["furthestProgression"] }
 
     /** Die Migration nutzt nur `execSQL`, alles andere darf hier fehlschlagen. */
-    private fun migrate() {
+    private fun migrate(migration: Migration = AppDatabase.MIGRATION_1_2) {
         val db = Proxy.newProxyInstance(
             javaClass.classLoader,
             arrayOf(SupportSQLiteDatabase::class.java),
@@ -121,7 +147,7 @@ class MigrationTest {
             check(method.name == "execSQL" && args.size == 1) { "Nicht unterstützt: ${method.name}" }
             execute(args[0] as String)
         } as SupportSQLiteDatabase
-        AppDatabase.MIGRATION_1_2.migrate(db)
+        migration.migrate(db)
     }
 
     private fun createSchema(version: Int) {

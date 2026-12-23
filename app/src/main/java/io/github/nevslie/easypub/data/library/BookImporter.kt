@@ -2,7 +2,6 @@ package io.github.nevslie.easypub.data.library
 
 import android.content.ContentResolver
 import android.net.Uri
-import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.util.Log
 import io.github.nevslie.easypub.data.db.LibraryEntity
@@ -19,9 +18,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
 
 /**
  * Kopiert ausgewählte EPUBs in den Hauptordner einer Library und liest sie danach ein.
@@ -134,40 +130,11 @@ class BookImporter(
         return ImportFiles.Source(name, contentResolver.getType(source))
     }
 
-    private inner class DocumentFiles(library: LibraryEntity) : ImportFiles<Uri> {
-
-        private val treeUri = Uri.parse(library.treeUri)
-        private val folderId = DocumentsContract.getTreeDocumentId(treeUri)
+    private inner class DocumentFiles(library: LibraryEntity) :
+        ImportFiles<Uri>,
+        CopyFiles<Uri> by DocumentFolder(contentResolver, Uri.parse(library.treeUri)) {
 
         override fun describe(source: Uri): ImportFiles.Source = this@BookImporter.describe(source)
-
-        override fun openSource(source: Uri): InputStream =
-            contentResolver.openInputStream(source) ?: throw IOException("Quelldatei nicht lesbar")
-
-        override fun existingNames(): List<String> {
-            val children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, folderId)
-            val columns = arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
-            val cursor = contentResolver.query(children, columns, null, null, null)
-                ?: throw IOException("Library-Ordner nicht lesbar")
-            return cursor.use {
-                buildList { while (it.moveToNext()) it.getString(0)?.let(::add) }
-            }
-        }
-
-        override fun createTarget(name: String): Uri {
-            val folder = DocumentsContract.buildDocumentUriUsingTree(treeUri, folderId)
-            return DocumentsContract.createDocument(contentResolver, folder, EpubFiles.EPUB_MIME_TYPE, name)
-                ?: throw IOException("Zieldatei konnte nicht angelegt werden")
-        }
-
-        override fun openTarget(target: Uri): OutputStream =
-            contentResolver.openOutputStream(target) ?: throw IOException("Zieldatei nicht beschreibbar")
-
-        override fun deleteTarget(target: Uri) {
-            if (!DocumentsContract.deleteDocument(contentResolver, target)) {
-                throw IOException("Angefangene Zieldatei konnte nicht gelöscht werden")
-            }
-        }
 
         override fun onError(source: Uri, error: Exception) {
             Log.w(TAG, "Import fehlgeschlagen", error)
