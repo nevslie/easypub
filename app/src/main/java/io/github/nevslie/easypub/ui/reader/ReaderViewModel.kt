@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.nevslie.easypub.AppContainer
 import io.github.nevslie.easypub.data.settings.FontSize
 import io.github.nevslie.easypub.data.settings.ReaderSettings
+import io.github.nevslie.easypub.domain.FurthestFilter
 import io.github.nevslie.easypub.ui.util.appContainer
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,11 +34,20 @@ class ReaderViewModel(
 
     private val currentLocator = MutableStateFlow<Locator?>(null)
 
+    private val furthestFilter = container.readerSessions.get(bookId).let { session ->
+        FurthestFilter(
+            initial = session?.initialLocator?.locations?.totalProgression,
+            furthest = session?.book?.furthestProgression,
+        )
+    }
+
     init {
         // Beim Scrollen kommen sehr viele Positionen herein. Gespeichert wird erst,
         // wenn die Position kurz stabil ist.
         viewModelScope.launch {
-            currentLocator.filterNotNull().debounce(1_000).collect { save(it) }
+            currentLocator.filterNotNull().debounce(1_000).collect {
+                save(it, furthestFilter.candidate(it.locations.totalProgression))
+            }
         }
     }
 
@@ -48,7 +58,17 @@ class ReaderViewModel(
     /** Speichert die aktuelle Position sofort, z. B. wenn die App in den Hintergrund geht. */
     fun saveNow() {
         val locator = currentLocator.value ?: return
-        container.appScope.launch { save(locator) }
+        val furthestCandidate = furthestFilter.candidate(locator.locations.totalProgression)
+        container.appScope.launch { save(locator, furthestCandidate) }
+    }
+
+    /**
+     * Muss aufgerufen werden, bevor der Text neu umbrochen wird (Schriftgröße, Drehen).
+     * Die Anzeige kann dabei verrutschen, ohne dass weitergelesen wurde.
+     */
+    fun onBeforeRelayout() {
+        saveNow()
+        furthestFilter.onRelayout(currentLocator.value?.locations?.totalProgression)
     }
 
     fun toggleDarkContent() {
@@ -56,18 +76,21 @@ class ReaderViewModel(
     }
 
     fun increaseFontSize() {
+        onBeforeRelayout()
         viewModelScope.launch { settingsRepository.setReaderFontSize(FontSize.increase(settings.value.fontSize)) }
     }
 
     fun decreaseFontSize() {
+        onBeforeRelayout()
         viewModelScope.launch { settingsRepository.setReaderFontSize(FontSize.decrease(settings.value.fontSize)) }
     }
 
-    private suspend fun save(locator: Locator) {
+    private suspend fun save(locator: Locator, furthestCandidate: Double?) {
         container.libraryRepository.saveProgress(
             bookId = bookId,
             locatorJson = locator.toJSON().toString(),
             progression = locator.locations.totalProgression,
+            furthestCandidate = furthestCandidate,
         )
     }
 

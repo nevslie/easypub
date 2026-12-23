@@ -7,7 +7,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -20,6 +22,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material3.Icon
@@ -49,17 +53,21 @@ import androidx.fragment.compose.AndroidFragment
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.nevslie.easypub.R
 import io.github.nevslie.easypub.data.settings.FontSize
+import io.github.nevslie.easypub.domain.ChapterNavigation
 import io.github.nevslie.easypub.ui.theme.EasyPubTheme
 import io.github.nevslie.easypub.ui.theme.ReaderDarkBackground
 import io.github.nevslie.easypub.ui.theme.ReaderLightBackground
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
+import org.readium.r2.shared.publication.Publication
 
 @Composable
 fun ReaderScreen(
     title: String,
+    publication: Publication,
     viewModel: ReaderViewModel,
+    wikipediaViewModel: WikipediaViewModel,
     onBack: () -> Unit,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -96,9 +104,12 @@ fun ReaderScreen(
                     onToggleDark = viewModel::toggleDarkContent,
                     onDecreaseFont = viewModel::decreaseFontSize,
                     onIncreaseFont = viewModel::increaseFontSize,
+                    chapterButtons = { navigator?.let { ChapterButtons(it, publication) } },
                 )
             }
         }
+
+        WikipediaSheet(wikipediaViewModel)
     }
 
     // Einmal pro Navigator: Tippen blendet die Leiste ein/aus, Positionswechsel werden gespeichert.
@@ -128,6 +139,7 @@ private fun ReaderBar(
     onToggleDark: () -> Unit,
     onDecreaseFont: () -> Unit,
     onIncreaseFont: () -> Unit,
+    chapterButtons: @Composable () -> Unit,
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -138,42 +150,73 @@ private fun ReaderBar(
             .padding(horizontal = 12.dp, vertical = 8.dp)
             .fillMaxWidth(),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.back))
-            }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(4.dp))
-
-            TextButton(onClick = onDecreaseFont, enabled = FontSize.canDecrease(fontSize)) {
-                Text("A", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            }
-            Text(
-                text = stringResource(R.string.reader_font_size_percent, FontSize.percent(fontSize)),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            TextButton(onClick = onIncreaseFont, enabled = FontSize.canIncrease(fontSize)) {
-                Text("A", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-            }
-
-            IconButton(onClick = onToggleDark) {
-                Icon(
-                    imageVector = if (darkContent) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                    contentDescription = stringResource(
-                        if (darkContent) R.string.reader_switch_to_light else R.string.reader_switch_to_dark
-                    ),
+        Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.back))
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
+                Spacer(Modifier.width(4.dp))
+
+                TextButton(onClick = onDecreaseFont, enabled = FontSize.canDecrease(fontSize)) {
+                    Text("A", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Text(
+                    text = stringResource(R.string.reader_font_size_percent, FontSize.percent(fontSize)),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = onIncreaseFont, enabled = FontSize.canIncrease(fontSize)) {
+                    Text("A", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                }
+
+                IconButton(onClick = onToggleDark) {
+                    Icon(
+                        imageVector = if (darkContent) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                        contentDescription = stringResource(
+                            if (darkContent) R.string.reader_switch_to_light else R.string.reader_switch_to_dark
+                        ),
+                    )
+                }
             }
+            chapterButtons()
+        }
+    }
+}
+
+/**
+ * Wechselt zum vorherigen oder nächsten Kapitel, jeweils an dessen Anfang.
+ *
+ * Das ist der einzige Weg von Kapitel zu Kapitel: Das seitliche Wischen ist abgeschaltet, weil es
+ * beim Scrollen zu leicht versehentlich ausgelöst wurde.
+ */
+@Composable
+private fun ChapterButtons(navigator: EpubNavigatorFragment, publication: Publication) {
+    val links = publication.readingOrder
+    val hrefs = remember(publication) { links.map { it.url().toString() } }
+    val locator by navigator.currentLocator.collectAsStateWithLifecycle()
+    val targets = ChapterNavigation.targets(hrefs, locator.href.toString())
+
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        TextButton(
+            onClick = { targets.previous?.let { navigator.go(links[it]) } },
+            enabled = targets.previous != null,
+        ) {
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = null)
+            Text(stringResource(R.string.reader_previous_chapter))
+        }
+        TextButton(
+            onClick = { targets.next?.let { navigator.go(links[it]) } },
+            enabled = targets.next != null,
+        ) {
+            Text(stringResource(R.string.reader_next_chapter))
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
         }
     }
 }

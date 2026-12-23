@@ -6,15 +6,13 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.util.Log
-import android.util.Size
 import io.github.nevslie.easypub.data.db.BookDao
 import io.github.nevslie.easypub.data.db.BookEntity
 import io.github.nevslie.easypub.data.db.LibraryEntity
-import io.github.nevslie.easypub.data.readium.Readium
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.readium.r2.shared.publication.services.coverFitting
 import java.io.File
+import java.io.IOException
 
 /**
  * Durchsucht den Ordner einer Library rekursiv nach EPUBs und gleicht den Index ab:
@@ -26,7 +24,7 @@ import java.io.File
 class LibraryScanner(
     private val context: Context,
     private val bookDao: BookDao,
-    private val readium: Readium,
+    private val metadataReader: BookMetadataReader,
 ) {
 
     private val contentResolver: ContentResolver = context.contentResolver
@@ -47,7 +45,7 @@ class LibraryScanner(
                     updateBook(known, file)
                 known.documentUri != file.uri.toString() ->
                     // Ordner wurde neu ausgewählt: Datei unverändert, nur die URI ist neu.
-                    bookDao.update(known.copy(documentUri = file.uri.toString()))
+                    bookDao.updateDocumentUri(known.id, file.uri.toString())
             }
         }
 
@@ -56,6 +54,47 @@ class LibraryScanner(
         if (removed.isNotEmpty()) {
             removed.forEach { book -> book.coverPath?.let { File(it).delete() } }
             bookDao.delete(removed.map { it.id })
+        }
+        syncTrash(library.id, treeUri)
+    }
+
+    /** Gleicht den Papierkorb mit dem Ordner ab. Dort zählen nur Bücher, die easypub selbst gelöscht hat. */
+    private suspend fun syncTrash(libraryId: Long, treeUri: Uri) {
+        val trashed = bookDao.getTrash(libraryId)
+        if (trashed.isEmpty()) return
+
+        val rootId = DocumentsContract.getTreeDocumentId(treeUri)
+        val folder = listChildren(treeUri, rootId, "").firstOrNull { it.isFolder && it.name == BookTrash.FOLDER }
+        val files = folder?.let { listChildren(treeUri, it.id, it.name) }.orEmpty().associateBy { it.path }
+
+        for (book in trashed) {
+            val file = files[book.relativePath]
+            if (file == null) {
+                deleteCovers(listOf(book))
+                bookDao.delete(listOf(book.id))
+            } else {
+                val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, file.id).toString()
+                // Ordner wurde neu ausgewählt.
+                if (uri != book.documentUri) bookDao.updateDocumentUri(book.id, uri)
+            }
+        }
+    }
+
+    private data class Child(val id: String, val name: String, val path: String, val isFolder: Boolean)
+
+    private fun listChildren(treeUri: Uri, folderId: String, folderPath: String): List<Child> {
+        val uri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, folderId)
+        // Ohne Ergebnis abbrechen, sonst würde der Papierkorb als leer gelten.
+        val cursor = contentResolver.query(uri, CHILD_COLUMNS, null, null, null)
+            ?: throw IOException("Ordner nicht lesbar")
+        return cursor.use {
+            buildList {
+                while (it.moveToNext()) {
+                    val name = it.getString(1) ?: continue
+                    val isFolder = it.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR
+                    add(Child(it.getString(0), name, EpubFiles.childPath(folderPath, name), isFolder))
+                }
+            }
         }
     }
 
@@ -81,49 +120,26 @@ class LibraryScanner(
             )
         )
         val coverPath = metadata.cover?.let { saveCover(id, it) }
-        if (coverPath != null) {
-            bookDao.get(id)?.let { bookDao.update(it.copy(coverPath = coverPath)) }
-        }
+        if (coverPath != null) bookDao.updateCover(id, coverPath)
     }
 
     private suspend fun updateBook(book: BookEntity, file: EpubFile) {
         val metadata = readMetadata(file)
         val coverPath = metadata.cover?.let { saveCover(book.id, it) }
-        bookDao.update(
-            book.copy(
-                documentUri = file.uri.toString(),
-                title = metadata.title,
-                author = metadata.author,
-                identifier = metadata.identifier,
-                coverPath = coverPath,
-                fileSize = file.size,
-                lastModified = file.lastModified,
-            )
+        bookDao.updateFile(
+            id = book.id,
+            documentUri = file.uri.toString(),
+            title = metadata.title,
+            author = metadata.author,
+            identifier = metadata.identifier,
+            coverPath = coverPath,
+            fileSize = file.size,
+            lastModified = file.lastModified,
         )
     }
 
-    private suspend fun readMetadata(file: EpubFile): Metadata {
-        val fallbackTitle = EpubFiles.titleFromFileName(file.name)
-        val publication = readium.open(file.uri).getOrElse { error ->
-            Log.w(TAG, "EPUB konnte nicht gelesen werden: ${file.relativePath}", error)
-            return Metadata(title = fallbackTitle, author = null, identifier = null, cover = null)
-        }
-        return try {
-            val metadata = publication.metadata
-            Metadata(
-                title = metadata.title?.takeIf { it.isNotBlank() } ?: fallbackTitle,
-                author = metadata.authors
-                    .map { it.name }
-                    .filter { it.isNotBlank() }
-                    .joinToString(", ")
-                    .ifBlank { null },
-                identifier = metadata.identifier,
-                cover = publication.coverFitting(COVER_SIZE),
-            )
-        } finally {
-            publication.close()
-        }
-    }
+    private suspend fun readMetadata(file: EpubFile): BookMetadata =
+        metadataReader.read(file.uri, file.name, withCover = true)
 
     private fun saveCover(bookId: Long, bitmap: Bitmap): String? =
         try {
@@ -179,16 +195,8 @@ class LibraryScanner(
         val lastModified: Long,
     )
 
-    private data class Metadata(
-        val title: String,
-        val author: String?,
-        val identifier: String?,
-        val cover: Bitmap?,
-    )
-
     private companion object {
         const val TAG = "LibraryScanner"
-        val COVER_SIZE = Size(480, 720)
         val CHILD_COLUMNS = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,

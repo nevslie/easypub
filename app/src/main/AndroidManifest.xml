@@ -6,6 +6,12 @@
         den Ordner-Explorer von Android (Storage Access Framework).
     -->
 
+    <!--
+        Nur für die Wikipedia-Zusammenfassung im Reader. Abgefragt wird erst, wenn man den Eintrag
+        im Auswahlmenü antippt. Android fragt den Nutzer für diese Berechtigung nicht.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:name=".EasyPubApp"
         android:allowBackup="true"

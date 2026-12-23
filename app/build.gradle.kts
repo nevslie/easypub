@@ -15,8 +15,11 @@ android {
         applicationId = "io.github.nevslie.easypub"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+        // Pre-Releases setzen hier ihre Beta-Version ein, z. B. 0.2.0-beta.1. Der versionCode bleibt
+        // gleich, damit sich später der richtige Release darüber installieren lässt.
+        System.getenv("VERSION_NAME")?.let { versionName = it }
     }
 
     // Signierung für Release-Builds. Die Werte kommen aus Umgebungsvariablen,
@@ -101,4 +104,8 @@ dependencies {
     implementation(libs.readium.navigator)
 
     testImplementation(libs.junit)
+    // In lokalen Unit-Tests ist org.json aus dem Android SDK nur eine leere Hülle.
+    testImplementation(libs.org.json)
+    // Echte SQLite-Datenbank für den Test der Room-Migrationen.
+    testImplementation(libs.sqlite.jdbc)
 }

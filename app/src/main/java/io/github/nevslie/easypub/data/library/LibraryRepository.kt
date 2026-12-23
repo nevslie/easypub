@@ -32,6 +32,8 @@ class LibraryRepository(
         data class AlreadyExists(val libraryId: Long) : AddResult
     }
 
+    enum class WriteAccessResult { GRANTED, READ_ONLY, OTHER_FOLDER }
+
     private val scanMutex = Mutex()
 
     private val _scanningLibraryIds = MutableStateFlow<Set<Long>>(emptySet())
@@ -79,11 +81,23 @@ class LibraryRepository(
     }
 
     /**
+     * Holt das Schreibrecht für eine Library nach, die nur mit Leserecht registriert wurde.
+     * Ein anderer Ordner wird abgelehnt: Beim nächsten Scan würden sonst alle Bücher samt
+     * Lesefortschritt aus dem Index fallen, obwohl die Library eigentlich in Ordnung ist.
+     */
+    suspend fun requestWriteAccess(libraryId: Long, treeUri: Uri): WriteAccessResult {
+        val library = libraryDao.get(libraryId) ?: return WriteAccessResult.READ_ONLY
+        if (library.treeUri != treeUri.toString()) return WriteAccessResult.OTHER_FOLDER
+        relinkLibrary(libraryId, treeUri)
+        return if (canWrite(library)) WriteAccessResult.GRANTED else WriteAccessResult.READ_ONLY
+    }
+
+    /**
      * Entfernt nur die Registrierung der Library. Die Dateien im Ordner bleiben unangetastet.
      */
     suspend fun removeLibrary(libraryId: Long) {
         val library = libraryDao.get(libraryId) ?: return
-        scanner.deleteCovers(bookDao.getByLibrary(libraryId))
+        scanner.deleteCovers(bookDao.getByLibrary(libraryId) + bookDao.getTrash(libraryId))
         libraryDao.delete(libraryId)
         releasePermission(Uri.parse(library.treeUri))
     }
@@ -92,6 +106,12 @@ class LibraryRepository(
     fun hasAccess(library: LibraryEntity): Boolean {
         val uri = Uri.parse(library.treeUri)
         return contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }
+    }
+
+    /** Ob die App Dateien im Ordner der Library anlegen darf. Ältere Libraries haben nur Leserecht. */
+    fun canWrite(library: LibraryEntity): Boolean {
+        val uri = Uri.parse(library.treeUri)
+        return contentResolver.persistedUriPermissions.any { it.uri == uri && it.isWritePermission }
     }
 
     suspend fun scan(libraryId: Long): Result<Unit> {
@@ -111,21 +131,40 @@ class LibraryRepository(
         }
     }
 
+    /** Führt [block] aus, während garantiert kein Scan läuft. */
+    suspend fun withoutScan(block: suspend () -> Unit) = scanMutex.withLock { block() }
+
     suspend fun scanAll() {
         libraryDao.getAll().forEach { scan(it.id) }
     }
 
-    suspend fun saveProgress(bookId: Long, locatorJson: String, progression: Double?) {
-        bookDao.updateProgress(bookId, locatorJson, progression, System.currentTimeMillis())
+    suspend fun saveProgress(
+        bookId: Long,
+        locatorJson: String,
+        progression: Double?,
+        furthestCandidate: Double?,
+    ) {
+        bookDao.updateProgress(
+            id = bookId,
+            locatorJson = locatorJson,
+            progression = progression,
+            furthestCandidate = furthestCandidate,
+            openedAt = System.currentTimeMillis(),
+        )
     }
 
     private fun takePermission(treeUri: Uri) {
-        contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            contentResolver.takePersistableUriPermission(treeUri, READ_WRITE)
+        } catch (e: SecurityException) {
+            // Manche Anbieter vergeben kein Schreibrecht. Zum Lesen genügt das, nur der Import geht dann nicht.
+            contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
     }
 
     private fun releasePermission(treeUri: Uri) {
         try {
-            contentResolver.releasePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            contentResolver.releasePersistableUriPermission(treeUri, READ_WRITE)
         } catch (e: SecurityException) {
             // Berechtigung war bereits weg, z. B. vom Nutzer in den Systemeinstellungen entzogen.
         }
@@ -152,5 +191,6 @@ class LibraryRepository(
 
     private companion object {
         const val TAG = "LibraryRepository"
+        const val READ_WRITE = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
     }
 }
