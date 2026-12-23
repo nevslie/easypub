@@ -27,7 +27,7 @@ Die App soll **berechtigungsarm** bleiben.
 ## Screens
 
 1. **Libraries (Startseite):** ein Grid mit Kacheln aller registrierten Libraries und ein „+“ zum Hinzufügen
-2. **Library-Ansicht:** ein Grid der Bücher mit Cover, darunter Titel und Autor, plus Fortschrittsanzeige. Oben eine Suchleiste, die nach Titel und Autor sucht.
+2. **Library-Ansicht:** ein Grid der Bücher mit Cover, darunter Titel und Autor, plus Fortschrittsanzeige. Oben eine Suchleiste, die nach Titel und Autor sucht. Langes Drücken auf ein Buch bietet „Eigenschaften“ (u. a. Autor, Umfang, Verlag, Beschreibung) und „In den Papierkorb“ an.
 3. **Reader:** zeigt den Buchinhalt an
 4. **Einstellungen:** App-Theme (System / Hell / Dunkel)
 

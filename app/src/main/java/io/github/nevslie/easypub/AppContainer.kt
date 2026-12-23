@@ -3,6 +3,7 @@ package io.github.nevslie.easypub
 import android.content.Context
 import android.content.res.Resources
 import io.github.nevslie.easypub.data.db.AppDatabase
+import io.github.nevslie.easypub.data.library.BookDetailsReader
 import io.github.nevslie.easypub.data.library.BookImporter
 import io.github.nevslie.easypub.data.library.BookMetadataReader
 import io.github.nevslie.easypub.data.library.BookTrash
@@ -31,6 +32,8 @@ class AppContainer(context: Context) {
     private val readium = Readium(context)
 
     private val metadataReader = BookMetadataReader(readium)
+
+    val bookDetailsReader = BookDetailsReader(readium)
 
     val settingsRepository = SettingsRepository(context)
 
