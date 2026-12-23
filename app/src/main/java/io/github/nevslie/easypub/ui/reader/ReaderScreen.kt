@@ -68,6 +68,9 @@ fun ReaderScreen(
     publication: Publication,
     viewModel: ReaderViewModel,
     wikipediaViewModel: WikipediaViewModel,
+    /** Einträge im Menü für markierten Text, `null` ohne Markierung. */
+    selectionActions: List<SelectionAction>?,
+    onSelectionAction: (SelectionAction) -> Unit,
     onBack: () -> Unit,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -90,22 +93,29 @@ fun ReaderScreen(
                 onUpdate = { fragment -> navigator = fragment },
             )
 
-            AnimatedVisibility(
-                visible = barVisible,
-                enter = fadeIn() + slideInVertically { -it },
-                exit = fadeOut() + slideOutVertically { -it },
-                modifier = Modifier.align(Alignment.TopCenter),
+            Column(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .windowInsetsPadding(WindowInsets.statusBars),
             ) {
-                ReaderBar(
-                    title = title,
-                    darkContent = settings.darkContent,
-                    fontSize = settings.fontSize,
-                    onBack = onBack,
-                    onToggleDark = viewModel::toggleDarkContent,
-                    onDecreaseFont = viewModel::decreaseFontSize,
-                    onIncreaseFont = viewModel::increaseFontSize,
-                    chapterButtons = { navigator?.let { ChapterButtons(it, publication) } },
-                )
+                AnimatedVisibility(
+                    visible = barVisible,
+                    enter = fadeIn() + slideInVertically { -it },
+                    exit = fadeOut() + slideOutVertically { -it },
+                ) {
+                    ReaderBar(
+                        title = title,
+                        darkContent = settings.darkContent,
+                        fontSize = settings.fontSize,
+                        onBack = onBack,
+                        onToggleDark = viewModel::toggleDarkContent,
+                        onDecreaseFont = viewModel::decreaseFontSize,
+                        onIncreaseFont = viewModel::increaseFontSize,
+                        chapterButtons = { navigator?.let { ChapterButtons(it, publication) } },
+                    )
+                }
+                // Ohne Animation, damit das Menü beim Markieren sofort bereitsteht.
+                selectionActions?.let { SelectionMenu(it, onSelectionAction) }
             }
         }
 
@@ -146,7 +156,6 @@ private fun ReaderBar(
         shape = MaterialTheme.shapes.large,
         shadowElevation = 6.dp,
         modifier = Modifier
-            .windowInsetsPadding(WindowInsets.statusBars)
             .padding(horizontal = 12.dp, vertical = 8.dp)
             .fillMaxWidth(),
     ) {
