@@ -48,6 +48,17 @@
         <item quantity="other">%d Dateien sind keine EPUBs</item>
     </plurals>
 
+    <plurals name="import_duplicates_title">
+        <item quantity="one">Dieses Buch gibt es schon</item>
+        <item quantity="other">%d Bücher gibt es schon</item>
+    </plurals>
+    <plurals name="import_duplicates_message">
+        <item quantity="one">Möchtest du es wirklich noch einmal importieren?</item>
+        <item quantity="other">Möchtest du sie wirklich noch einmal importieren?</item>
+    </plurals>
+    <string name="import_duplicates_confirm">Trotzdem importieren</string>
+    <string name="import_duplicates_skip">Überspringen</string>
+
     <!-- Suche -->
     <string name="search_placeholder">Titel oder Autor suchen</string>
     <string name="search_clear">Suche leeren</string>

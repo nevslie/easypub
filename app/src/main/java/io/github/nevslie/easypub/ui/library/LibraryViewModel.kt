@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -91,6 +92,11 @@ class LibraryViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
 
+    /** Titel ausgewählter Bücher, die es hier schon gibt. Leer, solange nichts zu fragen ist. */
+    val duplicateTitles: StateFlow<List<String>> = importer.pendingImports
+        .map { pending -> pending[libraryId]?.duplicates.orEmpty().map { it.title } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     fun onQueryChange(query: String) {
         _query.value = query
     }
@@ -142,12 +148,22 @@ class LibraryViewModel(
 
     fun importBooks(sources: List<Uri>) {
         if (sources.isEmpty()) return
+        runImport { importer.import(libraryId, sources) }
+    }
+
+    fun resumeImport(includeDuplicates: Boolean) {
+        runImport { importer.resume(libraryId, includeDuplicates) }
+    }
+
+    private fun runImport(import: suspend () -> BookImporter.Outcome) {
         // appScope: Der Import soll weiterlaufen, wenn man die Library verlässt.
         container.appScope.launch {
-            when (val outcome = importer.import(libraryId, sources)) {
+            when (val outcome = import()) {
                 BookImporter.Outcome.NoWriteAccess -> _events.send(LibraryEvent.AskForWriteAccess)
+                BookImporter.Outcome.NeedsConfirmation -> Unit
                 is BookImporter.Outcome.Done -> {
-                    _events.send(LibraryEvent.ShowImportResult(outcome.result))
+                    // Leer, wenn alle ausgewählten Bücher übersprungen wurden.
+                    if (outcome.result.parts.isNotEmpty()) _events.send(LibraryEvent.ShowImportResult(outcome.result))
                     if (!outcome.scanSucceeded) _events.send(LibraryEvent.ShowMessage(R.string.message_scan_failed))
                 }
             }
