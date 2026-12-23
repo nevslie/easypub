@@ -8,6 +8,7 @@ import io.github.nevslie.easypub.R
 
 /** Einträge im Auswahlmenü. Die Reihenfolge hier ist auch die Reihenfolge im Menü. */
 enum class SelectionAction(@param:StringRes val label: Int) {
+    EASY_ADD(R.string.selection_easyadd),
     WIKIPEDIA(R.string.selection_wikipedia),
     TRANSLATE(R.string.selection_translate),
     SEARCH(R.string.selection_search),
@@ -18,16 +19,19 @@ enum class SelectionAction(@param:StringRes val label: Int) {
 /**
  * Ersetzt das Standardmenü von Android, das beim Markieren von Text im Buch erscheint.
  *
+ * Einträge, für die [isAvailable] falsch liefert, fehlen im Menü.
+ *
  * [onAction] ist dafür zuständig, das Menü über [ActionMode.finish] zu schließen. Das passiert
  * bewusst nicht hier: Der markierte Text wird asynchron aus der WebView gelesen, und mit dem
  * Schließen kann die Markierung schon weg sein.
  */
 class SelectionMenuCallback(
+    private val isAvailable: (SelectionAction) -> Boolean,
     private val onAction: (SelectionAction, ActionMode) -> Unit,
 ) : ActionMode.Callback {
 
     override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
-        SelectionAction.entries.forEach { action ->
+        SelectionAction.entries.filter(isAvailable).forEach { action ->
             menu.add(Menu.NONE, action.ordinal, action.ordinal, action.label)
         }
         return true

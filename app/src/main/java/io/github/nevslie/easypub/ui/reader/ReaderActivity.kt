@@ -57,7 +57,10 @@ class ReaderActivity : FragmentActivity() {
                     initialLocator = it.initialLocator,
                     initialPreferences = it.initialSettings.toEpubPreferences(),
                     configuration = EpubNavigatorFragment.Configuration {
-                        selectionActionModeCallback = SelectionMenuCallback(::onSelectionAction)
+                        selectionActionModeCallback = SelectionMenuCallback(
+                            isAvailable = { it != SelectionAction.EASY_ADD || isEasyAddInstalled() },
+                            onAction = ::onSelectionAction,
+                        )
                         // Seitliches Wischen löst zu leicht aus, dafür gibt es Buttons in der Leiste.
                         disablePageTurnsWhileScrolling = true
                     },
@@ -123,6 +126,8 @@ class ReaderActivity : FragmentActivity() {
 
     private fun handleSelection(action: SelectionAction, text: String, selection: Selection) {
         when (action) {
+            SelectionAction.EASY_ADD ->
+                session?.let { sendToEasyAdd(it.quote(text, selection.locator)) }
             SelectionAction.WIKIPEDIA -> wikipediaViewModel.lookUp(text)
             SelectionAction.TRANSLATE -> translateText(text)
             SelectionAction.SEARCH -> searchText(text)

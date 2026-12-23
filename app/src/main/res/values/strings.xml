@@ -134,6 +134,7 @@
     <string name="wikipedia_no_browser">Es ist kein Browser installiert.</string>
 
     <!-- Auswahlmenü im Reader -->
+    <string name="selection_easyadd" translatable="false">easyAdd</string>
     <string name="selection_wikipedia">Wikipedia</string>
     <string name="selection_translate">Übersetzen</string>
     <string name="selection_search">Google-Suche</string>
@@ -156,6 +157,7 @@
     <string name="message_other_folder">Das ist ein anderer Ordner. Wähle den Ordner dieser Library aus.</string>
     <string name="message_scan_failed">Die Library konnte nicht eingelesen werden.</string>
     <string name="selection_no_browser">Keine App zum Öffnen gefunden.</string>
+    <string name="selection_easyadd_failed">easyAdd konnte nicht geöffnet werden.</string>
     <string name="selection_text_shortened">Der Text ist sehr lang und wurde gekürzt.</string>
     <string name="message_book_open_failed">Das Buch konnte nicht geöffnet werden.</string>
 </resources>
