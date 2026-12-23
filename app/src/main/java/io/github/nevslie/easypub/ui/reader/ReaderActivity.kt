@@ -13,6 +13,9 @@ import android.webkit.WebView
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.getSystemService
 import androidx.core.view.descendants
 import androidx.fragment.app.Fragment
@@ -44,6 +47,9 @@ class ReaderActivity : FragmentActivity() {
         ReaderViewModel.factory(bookId, session?.initialSettings ?: ReaderSettings())
     }
 
+    /** Läuft, solange im Buch Text markiert ist. */
+    private var selectionMode by mutableStateOf<SelectionActionMode?>(null)
+
     private val wikipediaViewModel: WikipediaViewModel by viewModels { WikipediaViewModel.Factory }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -57,7 +63,7 @@ class ReaderActivity : FragmentActivity() {
                     initialLocator = it.initialLocator,
                     initialPreferences = it.initialSettings.toEpubPreferences(),
                     configuration = EpubNavigatorFragment.Configuration {
-                        selectionActionModeCallback = SelectionMenuCallback(::onSelectionAction)
+                        selectionActionModeCallback = SelectionCallback
                         // Seitliches Wischen löst zu leicht aus, dafür gibt es Buttons in der Leiste.
                         disablePageTurnsWhileScrolling = true
                     },
@@ -84,9 +90,33 @@ class ReaderActivity : FragmentActivity() {
                 publication = session.publication,
                 viewModel = viewModel,
                 wikipediaViewModel = wikipediaViewModel,
+                selectionActions = selectionMode?.actions,
+                onSelectionAction = { action -> selectionMode?.let { onSelectionAction(action, it) } },
                 onBack = ::finish,
             )
         }
+    }
+
+    /**
+     * Android fragt hier, bevor es sein schwebendes Menü für markierten Text zeigt. Stattdessen
+     * erscheint das eigene Menü im [ReaderScreen]. Markieren lässt sich in diesem Fenster nur der
+     * Buchtext, das Wikipedia-Panel hat ein eigenes.
+     */
+    override fun onWindowStartingActionMode(callback: ActionMode.Callback, type: Int): ActionMode? {
+        if (type != ActionMode.TYPE_FLOATING) return super.onWindowStartingActionMode(callback, type)
+
+        val mode = SelectionActionMode(
+            context = this,
+            anchor = window.decorView,
+            callback = callback,
+            actions = SelectionAction.entries.filter { it != SelectionAction.EASY_ADD || isEasyAddInstalled() },
+            // Eine neue Markierung kann beginnen, bevor die alte beendet ist.
+            onFinished = { if (selectionMode === it) selectionMode = null },
+        )
+        mode.type = type
+        callback.onCreateActionMode(mode, mode.menu)
+        selectionMode = mode
+        return mode
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -123,6 +153,8 @@ class ReaderActivity : FragmentActivity() {
 
     private fun handleSelection(action: SelectionAction, text: String, selection: Selection) {
         when (action) {
+            SelectionAction.EASY_ADD ->
+                session?.let { sendToEasyAdd(it.quote(text, selection.locator)) }
             SelectionAction.WIKIPEDIA -> wikipediaViewModel.lookUp(text)
             SelectionAction.TRANSLATE -> translateText(text)
             SelectionAction.SEARCH -> searchText(text)

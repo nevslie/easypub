@@ -3,13 +3,18 @@ package io.github.nevslie.easypub.ui.reader
 import android.app.Activity
 import android.app.SearchManager
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.core.net.toUri
 import io.github.nevslie.easypub.R
+import io.github.nevslie.easypub.domain.Quote
 import io.github.nevslie.easypub.domain.WebLinks
 import java.util.Locale
+
+/** Muss auch unter `<queries>` im Manifest stehen, sonst findet [isEasyAddInstalled] die App nicht. */
+internal const val EASY_ADD_PACKAGE = "io.github.nevslie.easyadd"
 
 private const val GOOGLE_TRANSLATE_PACKAGE = "com.google.android.apps.translate"
 
@@ -18,6 +23,18 @@ private const val GOOGLE_TRANSLATE_PACKAGE = "com.google.android.apps.translate"
  * darunter und trotzdem über allem, was man zum Übersetzen markiert.
  */
 private const val MAX_INTENT_TEXT_LENGTH = 50_000
+
+/** Prüft, ob es easyAdd gibt und ob die installierte Version geteilten Text annimmt. */
+internal fun Context.isEasyAddInstalled(): Boolean =
+    Intent(Intent.ACTION_SEND)
+        .setType("text/plain")
+        .setPackage(EASY_ADD_PACKAGE)
+        .resolveActivity(packageManager) != null
+
+/** Öffnet das Popup von easyAdd über dem Buch, um [quote] dort abzulegen. */
+internal fun Activity.sendToEasyAdd(quote: Quote) {
+    if (!tryStart(quote.toEasyAddIntent())) showHint(R.string.selection_easyadd_failed)
+}
 
 /** Übersetzt [text] mit der Google-Übersetzer-App, ohne die App auf der Webseite. */
 internal fun Activity.translateText(text: String) {

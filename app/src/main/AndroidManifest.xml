@@ -12,6 +12,11 @@
     -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Damit der Reader erkennt, ob easyAdd installiert ist, und den Eintrag nur dann anzeigt. -->
+    <queries>
+        <package android:name="io.github.nevslie.easyadd" />
+    </queries>
+
     <application
         android:name=".EasyPubApp"
         android:allowBackup="true"

@@ -33,7 +33,13 @@ fun ReaderSession.quote(text: String, locator: Locator): Quote = Quote.of(
     progression = locator.locations.totalProgression,
 )
 
-fun Quote.toShareIntent(): Intent {
+/** Öffnet die Auswahl, an welche App das Zitat gehen soll. */
+fun Quote.toShareIntent(): Intent = Intent.createChooser(toSendIntent(), null)
+
+/** Schickt das Zitat ohne Auswahl der App direkt an das Popup von easyAdd. */
+fun Quote.toEasyAddIntent(): Intent = toSendIntent().setPackage(EASY_ADD_PACKAGE)
+
+private fun Quote.toSendIntent(): Intent {
     val send = Intent(Intent.ACTION_SEND)
         .setType("text/plain")
         .putExtra(Intent.EXTRA_TEXT, text)
@@ -46,7 +52,7 @@ fun Quote.toShareIntent(): Intent {
     chapter?.let { send.putExtra(ShareExtras.CHAPTER, it) }
     progress?.let { send.putExtra(ShareExtras.PROGRESS, it) }
 
-    return Intent.createChooser(send, null)
+    return send
 }
 
 private fun Link.toTocEntry(): TocEntry = TocEntry(
