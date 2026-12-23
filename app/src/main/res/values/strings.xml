@@ -60,6 +60,34 @@
     <string name="import_duplicates_confirm">Trotzdem importieren</string>
     <string name="import_duplicates_skip">Überspringen</string>
 
+    <!-- Eigenschaften eines Buchs -->
+    <string name="book_properties">Eigenschaften</string>
+    <string name="properties_loading">Weitere Angaben werden geladen …</string>
+    <string name="properties_incomplete">Die Datei ist nicht vollständig lesbar. Einige Angaben fehlen deshalb.</string>
+    <string name="properties_pages">Umfang</string>
+    <string name="properties_pages_loading">wird ermittelt …</string>
+    <plurals name="properties_pages_exact">
+        <item quantity="one">%d Seite</item>
+        <item quantity="other">%d Seiten</item>
+    </plurals>
+    <plurals name="properties_pages_estimated">
+        <item quantity="one">ca. %d Seite</item>
+        <item quantity="other">ca. %d Seiten</item>
+    </plurals>
+    <string name="properties_progress">Gelesen</string>
+    <string name="properties_progress_percent">%1$d %%</string>
+    <string name="properties_last_opened">Zuletzt geöffnet</string>
+    <string name="properties_added">Hinzugefügt</string>
+    <string name="properties_publisher">Verlag</string>
+    <string name="properties_published">Erschienen</string>
+    <string name="properties_language">Sprache</string>
+    <string name="properties_isbn">ISBN</string>
+    <string name="properties_identifier">Kennung</string>
+    <string name="properties_file">Datei</string>
+    <string name="properties_folder">Ordner</string>
+    <string name="properties_size">Größe</string>
+    <string name="properties_description">Beschreibung</string>
+
     <!-- Papierkorb -->
     <string name="book_trash">In den Papierkorb</string>
     <string name="trash_title">Papierkorb</string>

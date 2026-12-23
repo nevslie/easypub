@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FolderOff
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
@@ -88,6 +89,7 @@ fun LibraryScreen(
     onBack: () -> Unit,
     onOpenTrash: (libraryId: Long) -> Unit,
     viewModel: LibraryViewModel = viewModel(factory = LibraryViewModel.Factory),
+    propertiesViewModel: BookPropertiesViewModel = viewModel(factory = BookPropertiesViewModel.Factory),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
@@ -243,6 +245,7 @@ fun LibraryScreen(
                             book = book,
                             isBusy = book.id in uiState.busyBookIds,
                             onClick = { viewModel.openBook(book) },
+                            onShowProperties = { propertiesViewModel.open(book) },
                             onTrash = { viewModel.trashBook(book.id) },
                         )
                     }
@@ -250,6 +253,8 @@ fun LibraryScreen(
             }
         }
     }
+
+    BookPropertiesSheet(propertiesViewModel)
 
     if (duplicateTitles.isNotEmpty()) {
         DuplicatesDialog(
@@ -363,7 +368,13 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun BookItem(book: BookEntity, isBusy: Boolean, onClick: () -> Unit, onTrash: () -> Unit) {
+private fun BookItem(
+    book: BookEntity,
+    isBusy: Boolean,
+    onClick: () -> Unit,
+    onShowProperties: () -> Unit,
+    onTrash: () -> Unit,
+) {
     var menuOpen by remember { mutableStateOf(false) }
     Box {
         Column(
@@ -409,6 +420,14 @@ private fun BookItem(book: BookEntity, isBusy: Boolean, onClick: () -> Unit, onT
         }
 
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.book_properties)) },
+                leadingIcon = { Icon(Icons.Outlined.Info, contentDescription = null) },
+                onClick = {
+                    menuOpen = false
+                    onShowProperties()
+                },
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.book_trash)) },
                 leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
