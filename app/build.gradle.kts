@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.nevslie.easypub"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         // Pre-Releases setzen hier ihre Beta-Version ein, z. B. 0.2.0-beta.1. Der versionCode bleibt
         // gleich, damit sich später der richtige Release darüber installieren lässt.
         System.getenv("VERSION_NAME")?.let { versionName = it }
