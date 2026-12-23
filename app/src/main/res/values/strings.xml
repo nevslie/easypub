@@ -133,11 +133,11 @@
     <string name="wikipedia_retry">Erneut versuchen</string>
     <string name="wikipedia_no_browser">Es ist kein Browser installiert.</string>
 
-    <!-- Auswahlmenü im Reader -->
+    <!-- Auswahlmenü im Reader. Kurz halten: Was nicht nebeneinander passt, versteckt Android hinter den drei Punkten. -->
     <string name="selection_easyadd" translatable="false">easyAdd</string>
-    <string name="selection_wikipedia">Wikipedia</string>
+    <string name="selection_wikipedia">Wiki</string>
     <string name="selection_translate">Übersetzen</string>
-    <string name="selection_search">Google-Suche</string>
+    <string name="selection_search">Google</string>
     <string name="selection_copy">Kopieren</string>
     <string name="selection_share">Teilen</string>
 
